@@ -1,0 +1,16 @@
+
+__pycache__/
+*.pyc
+.pytest_cache/
+
+.venv/
+venv/
+
+data/*.json
+
+.streamlit/secrets.toml
+
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
