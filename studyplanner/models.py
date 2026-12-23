@@ -1,15 +1,17 @@
 import uuid
 from dataclasses import dataclass, field 
 from datetime import date 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
+from typing import Literal
 
 TASK_TYPES = ["homework", "project", "exam"]
 STATUSES = ["todo", "done"]
 PRIORITY_LEVELS = ["high", "medium", "low"]
 BLOCK_MINUTES = 30
+MIN_REMAINING_MINUTES = 0
 MIN_DIFFICULTY, MAX_DIFFICULTY = 1, 5
 MIN_MANUAL_BOOST, MAX_MANUAL_BOOST = -3, 3
-MIN_POINTS, MAX_POINTS = 1, 10
+MIN_POINTS, MAX_POINTS = 0, 10
 TYPE_FIELDS = {
     "homework" : 
     {
@@ -18,13 +20,13 @@ TYPE_FIELDS = {
         "submission_platform" : str,
         "soft_deadline" : str,
         "hard_deadline" : str,
-        "penalty_hard_deadline_per_day" : str,
+        "penalty_hard_deadline_per_day" : float,
     },
 
     "project" :
     {
         "classmates" : list,
-        "etape" : list,
+        "steps" : list,
         "presentation_date" : str,
     },
 
@@ -55,25 +57,26 @@ def generate_template(task_type: str) -> dict:
 def new_id():
     return uuid.uuid4().hex[:8]
 
-@dataclass
-class CheckListItem:
+class CheckListItem(BaseModel):
+    model_config = ConfigDict(validate_assignment=True)
     name : str
     done : bool = False
-    minutes : int = 0
-    id : str = field(default_factory = new_id)
+    minutes : int = Field(ge=MIN_REMAINING_MINUTES, default = 0)
+    id : str = Field(default_factory = new_id)
 
 
 class Task(BaseModel):
+    model_config = ConfigDict(validate_assignment=True)
     title: str
     subject: str
-    task_type: str
+    task_type: Literal["homework", "project", "exam"]
     deadline: date
     points: float = Field(ge=MIN_POINTS,le=MAX_POINTS)
     difficulty: int = Field(ge=MIN_DIFFICULTY,le=MAX_DIFFICULTY)
-    remaining_minutes: int 
-    status: str = "todo"
-    manual_boost : int = Field(ge=MIN_MANUAL_BOOST,le=MAX_MANUAL_BOOST) 
-    pinned_level : str | None = None
+    remaining_minutes: int = Field(ge=MIN_REMAINING_MINUTES, default = 0) 
+    status: Literal["todo", "done"] = "todo"
+    manual_boost : int = Field(ge=MIN_MANUAL_BOOST,le=MAX_MANUAL_BOOST, default = 0) 
+    pinned_level : Literal["high", "medium", "low", None] = None
     id : str = Field(default_factory = new_id)
     details: dict = Field(default_factory = dict)
     checklist: list[CheckListItem] = Field(default_factory = list)
