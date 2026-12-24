@@ -1,0 +1,119 @@
+import json
+from datetime import date
+import pytest
+from studyplanner.models import CheckListItem, Task
+from studyplanner.storage import load_tasks, save_tasks
+
+def make_task(title, task_type):
+    return Task(
+        title=title,
+        subject="poo",
+        task_type=task_type,
+        deadline=date(2027, 1, 10),
+        points=5,
+        difficulty=3,
+        remaining_minutes=90
+    )
+
+#in fisierele vechi, examenele nu aveau campul checklist
+def save_old_exam(file_path, details):
+    exam = {
+        "title": "examen poo",
+        "subject": "poo",
+        "task_type": "exam",
+        "deadline": "2027-01-10",
+        "points": 5,
+        "difficulty": 3,
+        "details": details
+    }
+    with open(file_path, "w", encoding="utf-8") as file:
+        json.dump([exam], file)
+
+#tmp_path este un folder temporar separat pentru fiecare test
+def test_load_missing_file(tmp_path):
+    file_path = tmp_path / "tasks.json"
+    tasks = load_tasks(file_path)
+    assert tasks == []
+
+def test_save_empty_list(tmp_path):
+    file_path = tmp_path / "tasks.json"
+    task = make_task("tema 1", "homework")
+    save_tasks([task], file_path)
+    save_tasks([], file_path)
+    with open(file_path, "r", encoding="utf-8") as file:
+        data = json.load(file)
+    assert data == []
+    tasks = load_tasks(file_path)
+    assert tasks == []
+
+def test_save_and_load_tasks(tmp_path):
+    file_path = tmp_path / "data" / "tasks.json"
+    homework = make_task("tema 1", "homework")
+    project = make_task("proiect final", "project")
+    project.details = {"classmates": ["ana", "alessia"]}
+    save_tasks([homework, project], file_path)
+    tasks = load_tasks(file_path)
+    assert len(tasks) == 2
+    assert tasks[0] == homework
+    assert tasks[1] == project
+
+def test_save_and_load_checklist(tmp_path):
+    file_path = tmp_path / "tasks.json"
+    task = make_task("tema 1", "homework")
+    first = CheckListItem(name="parsare", done=True, minutes=30)
+    second = CheckListItem(name="teste", minutes=90)
+    task.checklist = [first, second]
+    save_tasks([task], file_path)
+    tasks = load_tasks(file_path)
+    assert tasks[0].id == task.id
+    assert tasks[0].checklist == [first, second]
+
+def test_load_task_without_checklist(tmp_path):
+    file_path = tmp_path / "tasks.json"
+    save_old_exam(file_path, {})
+    tasks = load_tasks(file_path)
+    assert tasks[0].checklist == []
+
+def test_load_old_chapters(tmp_path):
+    file_path = tmp_path / "tasks.json"
+    details = {"room": "a1", "chapters": ["clase", "mostenire"]}
+    save_old_exam(file_path, details)
+    tasks = load_tasks(file_path)
+    exam = tasks[0]
+    assert exam.details == {"room": "a1"}
+    assert len(exam.checklist) == 2
+    assert exam.checklist[0].name == "clase"
+    assert exam.checklist[1].name == "mostenire"
+
+#pytest.raises verifica daca apare eroarea asteptata
+def test_chapters_not_a_list(tmp_path):
+    file_path = tmp_path / "tasks.json"
+    save_old_exam(file_path, {"chapters": "clase"})
+    with pytest.raises(ValueError):
+        load_tasks(file_path)
+
+def test_chapter_not_text(tmp_path):
+    file_path = tmp_path / "tasks.json"
+    save_old_exam(file_path, {"chapters": [123]})
+    with pytest.raises(ValueError):
+        load_tasks(file_path)
+
+def test_empty_chapter_name(tmp_path):
+    file_path = tmp_path / "tasks.json"
+    save_old_exam(file_path, {"chapters": [" "]})
+    with pytest.raises(ValueError):
+        load_tasks(file_path)
+
+def test_invalid_json(tmp_path):
+    file_path = tmp_path / "tasks.json"
+    with open(file_path, "w", encoding="utf-8") as file:
+        file.write("[")
+    with pytest.raises(json.JSONDecodeError):
+        load_tasks(file_path)
+
+def test_json_is_not_a_list(tmp_path):
+    file_path = tmp_path / "tasks.json"
+    with open(file_path, "w", encoding="utf-8") as file:
+        json.dump({}, file)
+    with pytest.raises(ValueError):
+        load_tasks(file_path)
