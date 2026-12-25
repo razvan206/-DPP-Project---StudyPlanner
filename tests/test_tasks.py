@@ -109,8 +109,10 @@ def test_toggle_item_twice():
     item = task.checklist[0]
     toggle_item(task, item.id)
     assert item.done is True
+    assert item.done_date == date.today()
     toggle_item(task, item.id)
     assert item.done is False
+    assert item.done_date is None
 
 
 def test_delete_item():

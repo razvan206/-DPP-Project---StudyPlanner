@@ -1,3 +1,5 @@
+from datetime import date
+
 from studyplanner.models import CheckListItem, Task
 from studyplanner.validation import check_minutes, parse_text, validate_details
 
@@ -39,6 +41,7 @@ def find_item(task : Task, item_id : str) -> CheckListItem:
 def toggle_item(task : Task, item_id : str) -> None:
     item = find_item(task, item_id)
     item.done = not item.done
+    item.done_date = date.today() if item.done else None
 
 def delete_item(task : Task, item_id : str) -> None:
     task.checklist.remove(find_item(task, item_id))

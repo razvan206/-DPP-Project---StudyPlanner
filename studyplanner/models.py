@@ -61,6 +61,7 @@ class CheckListItem(BaseModel):
     model_config = ConfigDict(validate_assignment=True)
     name : str
     done : bool = False
+    done_date : date | None = None
     minutes : int = Field(ge=MIN_REMAINING_MINUTES, default = 0)
     id : str = Field(default_factory = new_id)
 

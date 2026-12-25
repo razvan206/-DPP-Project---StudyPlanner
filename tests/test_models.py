@@ -62,6 +62,7 @@ def test_task_defaults():
 def test_checklist_item_defaults():
     item = CheckListItem(name="Cerinta 1")
     assert item.done is False
+    assert item.done_date is None
     assert item.minutes == 0
 
 
@@ -130,7 +131,20 @@ def test_json_round_trip_full(task_type):
         task_type=task_type,
         pinned_level="high",
         details=generate_template(task_type),
-        checklist=[CheckListItem(name="Cerinta 1", done=True, minutes=30)],
+        checklist=[
+            CheckListItem(
+                name="Cerinta 1",
+                done=True,
+                done_date=date(2027, 1, 5),
+                minutes=30,
+            )
+        ],
     )
     back = Task.model_validate_json(task.model_dump_json())
     assert back == task
+
+
+def test_old_checklist_item_without_done_date():
+    item = CheckListItem.model_validate({"name": "Cerinta 1", "done": True})
+    assert item.done is True
+    assert item.done_date is None
