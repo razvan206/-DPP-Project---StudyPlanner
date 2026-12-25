@@ -1,23 +1,10 @@
-from datetime import date, timedelta
+from datetime import date
 
 from studyplanner.settings import DEFAULT_WEIGHTS, normalize_weights, subject_multiplier
 
-DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 TYPE_BONUSES = {"homework": 0, "project": 3, "exam": 5}
 LEVEL_NAMES = {"critical": "Critica", "high": "Mare", "medium": "Medie", "low": "Mica"}
 PINNED_SCORES = {"high": 70.0, "medium": 45.0, "low": 20.0}
-
-
-def _minutes_available_until(deadline: date, availability: dict, today: date) -> int:
-    if deadline < today:
-        return 0
-
-    total = 0
-    current_day = today
-    while current_day <= deadline:
-        total += availability.get(DAY_KEYS[current_day.weekday()], 0)
-        current_day += timedelta(days=1)
-    return total
 
 
 def days_left(task, today: date) -> int:
@@ -29,6 +16,8 @@ def is_overdue(task, today: date) -> bool:
 
 
 def factors(task, today: date, availability: dict) -> dict:
+    from studyplanner.planner import minutes_available_until
+
     remaining_days = max(0, days_left(task, today))
     urgency = max(0.0, min(1.0, 1 - remaining_days / 14))
     importance = max(0.0, min(1.0, task.points / 10))
@@ -37,7 +26,7 @@ def factors(task, today: date, availability: dict) -> dict:
     if task.remaining_minutes <= 0:
         workload = 0.0
     else:
-        available_minutes = _minutes_available_until(task.deadline, availability, today)
+        available_minutes = minutes_available_until(task.deadline, availability, today)
         workload = 1 - min(1.0, available_minutes / task.remaining_minutes)
 
     return {"U": urgency, "I": importance, "D": difficulty, "L": workload}
