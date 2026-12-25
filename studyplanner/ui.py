@@ -1,0 +1,291 @@
+from studyplanner.models import Task, CHECKLIST_LABELS, TASK_TYPES
+from studyplanner.tasks import add_task, update_task, remove_task, set_done
+from studyplanner.tasks import add_item, toggle_item, delete_item, get_progress
+from studyplanner.validation import parse_text, parse_date, parse_points
+from studyplanner.validation import parse_difficulty, parse_minutes
+
+type_names = {"homework": "tema", "project": "proiect", "exam": "examen"}
+field_names = {
+    "title": "titlu",
+    "subject": "materie",
+    "deadline": "termen (aaaa-ll-zz)",
+    "points": "puncte (0-10)",
+    "difficulty": "dificultate (1-5)",
+    "remaining_minutes": "minute ramase",
+    "name": "nume",
+    "minutes": "minute estimate (0 daca nu stii)"
+}
+
+def show_menu():
+    print("\n===== studyplanner =====")
+    print("1. afiseaza task-urile")
+    print("2. adauga un task")
+    print("3. modifica un task")
+    print("4. sterge un task")
+    print("5. marcheaza un task ca terminat sau redeschide-l")
+    print("6. bifeaza cerinte, functionalitati sau capitole")
+    print("7. afiseaza detaliile unui task")
+    print("0. iesire")
+    return read_number("alege o optiune: ", 7)
+
+def read_number(message, maximum):
+    while True:
+        answer = input(message)
+        try:
+            number = int(answer)
+            if 0 <= number <= maximum:
+                return number
+            print(f"alege un numar intre 0 si {maximum}")
+        except ValueError:
+            print("introdu un numar intreg")
+
+def show_error(error):
+    message = str(error).lower()
+    print(message.rstrip("."))
+
+def read_field(field, current=None):
+    message = field_names[field]
+    if current is not None:
+        message += f" [{current}]"
+    while True:
+        value = input(message + ": ").strip()
+        #la modificare, enter pastreaza valoarwa veche
+        if value == "" and current is not None:
+            return current
+        try:
+            if field == "deadline":
+                return parse_date(value)
+            elif field == "points":
+                return parse_points(value)
+            elif field == "difficulty":
+                return parse_difficulty(value)
+            elif field == "minutes" or field == "remaining_minutes":
+                return parse_minutes(value)
+            else:
+                return parse_text(value)
+        except ValueError as error:
+            show_error(error)
+
+def confirm(message):
+    while True:
+        answer = input(message + " (da/nu): ").strip().lower()
+        if answer == "da":
+            return True
+        if answer == "nu":
+            return False
+        print("raspunde cu da sau nu")
+
+#daca lipsste o estimare, timpul ramas se introduce manual
+def checklist_minutes(task):
+    total = 0
+    remaining = 0
+    for item in task.checklist:
+        if item.minutes == 0:
+            return 0, 0
+        total += item.minutes
+        if not item.done:
+            remaining += item.minutes
+    return total, remaining
+
+def read_remaining_minutes(task):
+    total, remaining = checklist_minutes(task)
+    if total > 0:
+        return remaining
+    return read_field("remaining_minutes", task.remaining_minutes)
+
+def progress_text(task):
+    total, remaining = checklist_minutes(task)
+    if total > 0:
+        finished = total - remaining
+        progress = finished / total
+    else:
+        #daca lipsesc estimari, numar bifele
+        progress = get_progress(task)
+    percent = round(progress * 100)
+    return str(percent) + "%"
+
+def status_text(task):
+    if task.is_done:
+        return "terminat"
+    return "de facut"
+
+def show_tasks(tasks):
+    if not tasks:
+        print("nu ai niciun task")
+        return
+    for i in range(len(tasks)):
+        task = tasks[i]
+        status = status_text(task)
+        line = f"{i + 1}. {task.title} | {task.subject} | {task.deadline} | {status}"
+        if task.checklist:
+            line += " | " + progress_text(task)
+        print(line)
+
+def choose_task(tasks):
+    show_tasks(tasks)
+    if not tasks:
+        return None
+    number = read_number("numarul task-ului (0 pentru inapoi): ", len(tasks))
+    if number == 0:
+        return None
+    #in meniu numaram de la 1,iar in lista de la 0
+    return tasks[number - 1]
+
+def show_checklist(task):
+    print(CHECKLIST_LABELS[task.task_type].lower())
+    if not task.checklist:
+        print("lista este goala")
+        return
+    done = 0
+    total = len(task.checklist)
+    for i in range(total):
+        item = task.checklist[i]
+        if item.done:
+            mark = "[x]"
+            done += 1
+        else:
+            mark = "[ ]"
+        line = f"{i + 1}. {mark} {item.name}"
+        if item.minutes > 0:
+            line += f" ({item.minutes} min)"
+        print(line)
+    print("progres:", progress_text(task), f"({done}/{total})")
+
+def show_task_details(task):
+    print("titlu:", task.title)
+    print("materie:", task.subject)
+    print("tip:", type_names[task.task_type])
+    print("termen:", task.deadline)
+    print("puncte:", task.points)
+    print("dificultate:", task.difficulty)
+    print("minute ramase:", task.remaining_minutes)
+    print("status:", status_text(task))
+    for key in task.details:
+        label = key.replace("_", " ")
+        print(label + ":", task.details[key])
+    show_checklist(task)
+
+def read_items(task):
+    print(CHECKLIST_LABELS[task.task_type].lower(), "(enter fara nume pentru a incheia)")
+    while True:
+        name = input("nume: ").strip()
+        if name == "":
+            break
+        minutes = read_field("minutes", 0)
+        add_item(task, name, minutes)
+
+def choose_task_type():
+    for i in range(len(TASK_TYPES)):
+        task_type = TASK_TYPES[i]
+        print(f"{i + 1}. {type_names[task_type]}")
+    print("0. inapoi")
+    choice = read_number("alege tipul: ", len(TASK_TYPES))
+    if choice == 0:
+        return None
+    return TASK_TYPES[choice - 1]
+
+def create_task(tasks):
+    task_type = choose_task_type()
+    if task_type is None:
+        return
+    title = read_field("title")
+    subject = read_field("subject")
+    deadline = read_field("deadline")
+    points = read_field("points")
+    difficulty = read_field("difficulty")
+
+    task = Task(
+        task_type=task_type,
+        title=title,
+        subject=subject,
+        deadline=deadline,
+        points=points,
+        difficulty=difficulty
+    )
+    read_items(task)
+    task.remaining_minutes = read_remaining_minutes(task)
+    try:
+        add_task(tasks, task)
+        print("task adaugat")
+    except ValueError as error:
+        show_error(error)
+
+def edit_task(tasks, task):
+    print("apasa enter pentru a pastra valoarea curenta")
+    changes = {}
+    changes["title"] = read_field("title", task.title)
+    changes["subject"] = read_field("subject", task.subject)
+    changes["deadline"] = read_field("deadline", task.deadline)
+    changes["points"] = read_field("points", task.points)
+    changes["difficulty"] = read_field("difficulty", task.difficulty)
+    changes["remaining_minutes"] = read_remaining_minutes(task)
+    try:
+        update_task(tasks, task.id, changes)
+        print("task modificat")
+    except ValueError as error:
+        show_error(error)
+
+def delete_task(tasks, task):
+    if confirm(f"stergi task-ul {task.title}?"):
+        remove_task(tasks, task.id)
+        print("task sters")
+
+def change_status(tasks, task):
+    if task.is_done:
+        set_done(tasks, task.id, False)
+        print("task redeschis")
+    else:
+        set_done(tasks, task.id, True)
+        print("task terminat")
+
+def choose_item(task):
+    if not task.checklist:
+        print("adauga mai intai un element")
+        return None
+    number = read_number("numarul elementului (0 pentru inapoi): ", len(task.checklist))
+    if number == 0:
+        return None
+    return task.checklist[number - 1]
+
+def change_item(tasks, task, option):
+    if option == 1:
+        item = choose_item(task)
+        if item is None:
+            return
+        toggle_item(task, item.id)
+        if get_progress(task) == 1 and not task.is_done:
+            if confirm("marchezi task-ul ca terminat?"):
+                set_done(tasks, task.id)
+    elif option == 2:
+        read_items(task)
+    elif option == 3:
+        item = choose_item(task)
+        if item is None:
+            return
+        if confirm(f"stergi elementul {item.name}?"):
+            delete_item(task, item.id)
+    elif option == 4:
+        item = choose_item(task)
+        if item is None:
+            return
+        item.name = read_field("name", item.name)
+        item.minutes = read_field("minutes", item.minutes)
+
+    total, remaining = checklist_minutes(task)
+    if total > 0:
+        task.remaining_minutes = remaining
+
+def edit_checklist(tasks, task):
+    while True:
+        print("\n" + task.title)
+        show_checklist(task)
+        print("minute ramase:", task.remaining_minutes)
+        print("1. bifeaza sau debifeaza")
+        print("2. adauga")
+        print("3. sterge")
+        print("4. modifica")
+        print("0. inapoi")
+        option = read_number("alege o optiune: ", 4)
+        if option == 0:
+            return
+        change_item(tasks, task, option)
