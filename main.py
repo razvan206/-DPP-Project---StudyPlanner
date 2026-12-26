@@ -31,6 +31,8 @@ def main():
             ui.create_task(tasks)
         elif option == 8:
             ui.show_study_plan(tasks)
+        elif option == 9:
+            ui.get_availability(edit=True)
         else:
             #pentru optiunile 3-7 alegem mai intaai un task
             task = ui.choose_task(tasks)

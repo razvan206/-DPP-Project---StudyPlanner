@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 import streamlit as st
 from studyplanner import storage
+from studyplanner.settings import DEFAULT_AVAILABILITY
 from studyplanner.tasks import find_task, find_item, toggle_item
 from studyplanner.ui import checklist_minutes
 
@@ -21,6 +22,20 @@ def init_state():
 def get_tasks():
     init_state()
     return st.session_state["tasks"]
+
+def get_availability():
+    #programul poate fi modificat si din consolaa
+    try:
+        availability = storage.load_availability()
+    except OSError:
+        st.error("nu am putut citi disponibilitatea salvata")
+        st.stop()
+    except ValueError:
+        st.warning("programul salvat este invalid, se folosesc valorile implicite")
+        availability = None
+    if availability is None:
+        return DEFAULT_AVAILABILITY.copy()
+    return availability
 
 def save_changes():
     tasks = get_tasks()
