@@ -1,8 +1,12 @@
+from datetime import date
+
 from studyplanner.models import Task, CHECKLIST_LABELS, TASK_TYPES
 from studyplanner.tasks import add_task, update_task, remove_task, set_done
 from studyplanner.tasks import add_item, toggle_item, delete_item, get_progress
 from studyplanner.validation import parse_text, parse_date, parse_points
 from studyplanner.validation import parse_difficulty, parse_minutes
+from studyplanner.planner import generate_plan
+from studyplanner.settings import DEFAULT_AVAILABILITY, default_settings
 
 type_names = {"homework": "tema", "project": "proiect", "exam": "examen"}
 field_names = {
@@ -25,8 +29,9 @@ def show_menu():
     print("5. marcheaza un task ca terminat sau redeschide-l")
     print("6. bifeaza cerinte, functionalitati sau capitole")
     print("7. afiseaza detaliile unui task")
+    print("8. genereaza planul saptamanal")
     print("0. iesire")
-    return read_number("alege o optiune: ", 7)
+    return read_number("alege o optiune: ", 8)
 
 def read_number(message, maximum):
     while True:
@@ -120,6 +125,36 @@ def show_tasks(tasks):
         if task.checklist:
             line += " | " + progress_text(task)
         print(line)
+
+def show_study_plan(tasks):
+    plan = generate_plan(
+        tasks,
+        DEFAULT_AVAILABILITY,
+        default_settings(),
+        date.today(),
+    )
+
+    print("\nplanul pentru urmatoarele 7 zile")
+    for day in plan["days"]:
+        print(f"\n{day['date']} | disponibil: {day['capacity']} min")
+        if not day["blocks"]:
+            print("  nu sunt sesiuni planificate")
+        for block in day["blocks"]:
+            print(
+                f"  {block['minutes']} min - {block['title']} "
+                f"({block['subject']})"
+            )
+        print(f"timp liber: {day['free_minutes']} min")
+
+    if plan["unallocated"]:
+        print("\ntask-uri care nu incap in plan:")
+        for task in plan["unallocated"]:
+            print(
+                f"  {task['title']}: {task['minutes_left']} min "
+                f"(termen: {task['deadline']})"
+            )
+    else:
+        print("\nnu sunt task-uri nealocate")
 
 def choose_task(tasks):
     show_tasks(tasks)
