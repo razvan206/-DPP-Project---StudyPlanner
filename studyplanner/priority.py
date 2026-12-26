@@ -16,6 +16,9 @@ def is_overdue(task, today: date) -> bool:
 
 
 def factors(task, today: date, availability: dict) -> dict:
+    #toate criteriile sunt aduse la valori intre 0 si 1
+    #plannerul importa sort_by_priority din acest fisier asa ca
+    #importam aici pt a evita incarcarea modulelor unul prin altul la inceput
     from studyplanner.planner import minutes_available_until
 
     remaining_days = max(0, days_left(task, today))
@@ -48,6 +51,7 @@ def auto_score(
         weights = (settings or {}).get("weights")
     used_weights = normalize_weights(weights)
     task_factors = factors(task, today, availability)
+    #adunam punctele si tinem cont de materie si tip
     weighted_score = sum(task_factors[key] * used_weights[key] for key in DEFAULT_WEIGHTS) * 100
     multiplier = subject_multiplier(settings, task.subject)
     type_bonus = TYPE_BONUSES.get(task.task_type, 0)
@@ -61,8 +65,10 @@ def final_score(
     settings: dict | None = None,
 ) -> float:
     if task.status == "done":
+        #taskurile terminate nu mai au nevoie de prioritate
         return 0.0
     if task.pinned_level is not None:
+        #daca a fost ales un nivel manual il folosim pe acela
         return PINNED_SCORES[task.pinned_level]
 
     settings = settings or {}
@@ -78,6 +84,7 @@ def final_score(
 
 
 def level(score: float) -> str:
+    #transformam scorul intr un nivel care poate fi afisat usor
     if score >= 80:
         return LEVEL_NAMES["critical"]
     if score >= 60:
@@ -93,6 +100,7 @@ def explain(
     availability: dict | None = None,
     settings: dict | None = None,
 ) -> dict:
+    #pastram contributiile separate ca sa se poata vedea de unde vine scorul
     settings = settings or {}
     if availability is None:
         from studyplanner.settings import DEFAULT_AVAILABILITY
@@ -118,6 +126,7 @@ def sort_by_priority(
     availability: dict | None = None,
     settings: dict | None = None,
 ) -> list:
+    #la scoruri egale ne uitam la deadline, dificultate, titlu si id
     return sorted(
         tasks,
         key=lambda task: (
