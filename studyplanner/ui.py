@@ -1,14 +1,19 @@
 from datetime import date
 
-from studyplanner.models import Task, CHECKLIST_LABELS, TASK_TYPES
+from studyplanner import storage
+from studyplanner.models import Task, CHECKLIST_LABELS, TASK_TYPES, BLOCK_MINUTES
 from studyplanner.tasks import add_task, update_task, remove_task, set_done
 from studyplanner.tasks import add_item, toggle_item, delete_item, get_progress
 from studyplanner.validation import parse_text, parse_date, parse_points
 from studyplanner.validation import parse_difficulty, parse_minutes
-from studyplanner.planner import generate_plan
+from studyplanner.planner import day_key, generate_plan
 from studyplanner.settings import DEFAULT_AVAILABILITY, default_settings
 
 type_names = {"homework": "tema", "project": "proiect", "exam": "examen"}
+day_names = {
+    "mon": "luni", "tue": "marti", "wed": "miercuri", "thu": "joi",
+    "fri": "vineri", "sat": "sambata", "sun": "duminica"
+}
 field_names = {
     "title": "titlu",
     "subject": "materie",
@@ -30,8 +35,9 @@ def show_menu():
     print("6. bifeaza cerinte, functionalitati sau capitole")
     print("7. afiseaza detaliile unui task")
     print("8. genereaza planul saptamanal")
+    print("9. modifica disponibilitatea saptamanala")
     print("0. iesire")
-    return read_number("alege o optiune: ", 8)
+    return read_number("alege o optiune: ", 9)
 
 def read_number(message, maximum):
     while True:
@@ -126,17 +132,74 @@ def show_tasks(tasks):
             line += " | " + progress_text(task)
         print(line)
 
+def read_availability(current):
+    print("\ncate minute poti studia in fiecare zi?")
+    print(f"planul foloseste sesiuni de {BLOCK_MINUTES} de minute")
+    print("0 pentru o zi libera, enter pastreaza valoarea afisata, q anuleaza")
+    availability = current.copy()
+    for day in day_names:
+        while True:
+            answer = input(f"{day_names[day]} [{current[day]}]: ").strip()
+            if answer == "":
+                break
+            if answer.lower() == "q":
+                return None
+            try:
+                minutes = parse_minutes(answer)
+                if minutes <= storage.MINUTES_PER_DAY:
+                    availability[day] = minutes
+                    break
+                print(f"o zi are cel mult {storage.MINUTES_PER_DAY} de minute")
+            except ValueError as error:
+                show_error(error)
+    return availability
+
+def get_availability(edit=False):
+    try:
+        current = storage.load_availability()
+    except OSError as error:
+        show_error(error)
+        return None
+    except ValueError:
+        print("disponibilitatea salvata nu este valida")
+        if not confirm("vrei sa introduci din nou disponibilitatea?"):
+            return None
+        current = None
+
+    if current is not None and not edit:
+        return current
+    if current is None:
+        current = DEFAULT_AVAILABILITY
+
+    availability = read_availability(current)
+    if availability is None:
+        return None
+    try:
+        storage.save_availability(availability)
+        print("disponibilitatea a fost salvata")
+    except OSError as error:
+        print("disponibilitatea nu a fost salvata")
+        show_error(error)
+    return availability
+
 def show_study_plan(tasks):
+    availability = get_availability()
+    if availability is None:
+        return
     plan = generate_plan(
         tasks,
-        DEFAULT_AVAILABILITY,
+        availability,
         default_settings(),
         date.today(),
     )
 
     print("\nplanul pentru urmatoarele 7 zile")
     for day in plan["days"]:
-        print(f"\n{day['date']} | disponibil: {day['capacity']} min")
+        key = day_key(day["date"])
+        minutes = availability[key]
+        print(f"\n{day_names[key]} {day['date']} | disponibil: {minutes} min")
+        if minutes != day["capacity"]:
+            print(f"timp pentru sesiuni complete: {day['capacity']} min")
         if not day["blocks"]:
             print("  nu sunt sesiuni planificate")
         for block in day["blocks"]:
@@ -144,7 +207,8 @@ def show_study_plan(tasks):
                 f"  {block['minutes']} min - {block['title']} "
                 f"({block['subject']})"
             )
-        print(f"timp liber: {day['free_minutes']} min")
+        used = day["capacity"] - day["free_minutes"]
+        print(f"timp liber: {minutes - used} min")
 
     if plan["unallocated"]:
         print("\ntask-uri care nu incap in plan:")
