@@ -13,6 +13,7 @@ DEFAULT_AVAILABILITY = {
 
 
 def default_settings() -> dict:
+    #cream setari noi ca sa nu schimbam valorile implicite
     return {
         "weights": DEFAULT_WEIGHTS.copy(),
         "subject_multipliers": {},
@@ -20,6 +21,7 @@ def default_settings() -> dict:
 
 
 def normalize_weights(weights: dict | None = None) -> dict:
+    #valorile care lipsesc raman la setarea implicita
     values = DEFAULT_WEIGHTS.copy()
     if weights is not None:
         unknown_names = set(weights) - set(DEFAULT_WEIGHTS)
@@ -40,6 +42,7 @@ def normalize_weights(weights: dict | None = None) -> dict:
     if total == 0:
         raise ValueError("Cel putin o pondere trebuie sa fie mai mare decat 0.")
 
+    #impartim la total ca suma sa fie 1
     return {name: values[name] / total for name in DEFAULT_WEIGHTS}
 
 
@@ -47,6 +50,7 @@ def subject_multiplier(settings: dict | None, subject: str) -> float:
     if not settings:
         return 1.0
     multipliers = settings.get("subject_multipliers", {})
+    #materiile fara setare folosesc ponderea normala
     value = multipliers.get(subject, 1.0)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"Ponderea materiei {subject} trebuie sa fie un numar.")

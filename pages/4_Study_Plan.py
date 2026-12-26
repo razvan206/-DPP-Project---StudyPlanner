@@ -44,6 +44,7 @@ def chart_data_for_plan(plan: dict) -> pd.DataFrame:
     )
     rows = []
 
+    #adunam minutele fiecarei materii pentru fiecare zi
     for day in plan["days"]:
         minutes_by_subject = {}
         for block in day["blocks"]:
@@ -61,6 +62,7 @@ def chart_data_for_plan(plan: dict) -> pd.DataFrame:
                 }
             )
 
+    #zilele raman in ordinea din calendar
     return pd.DataFrame(rows, columns=["Zi", "Materie", "Minute"]).sort_values(
         ["Zi", "Materie"],
         kind="stable",
@@ -188,6 +190,7 @@ else:
                 else:
                     task_minutes = {}
                     for block in day["blocks"]:
+                        #adunam blocurile mici pentru acelasi task
                         task = task_minutes.setdefault(
                             block["task_id"],
                             {

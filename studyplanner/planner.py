@@ -8,6 +8,7 @@ DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
 def day_key(day: date) -> str:
+    #transformam ziua in cheia folosita de disponibilitate
     return DAY_KEYS[day.weekday()]
 
 
@@ -15,6 +16,7 @@ def minutes_available_until(deadline: date, availability: dict, today: date) -> 
     if deadline < today:
         return 0
 
+    #luam in calcul si ziua deadlineului
     total = 0
     current_day = today
     while current_day <= deadline:
@@ -37,6 +39,7 @@ def generate_plan(
         availability = DEFAULT_AVAILABILITY
     settings = settings or {}
 
+    #tinem minutele ramase separat ca sa nu schimbam taskurile
     remaining = {
         task.id: task.remaining_minutes
         for task in tasks
@@ -50,6 +53,7 @@ def generate_plan(
         capacity = daily_capacity // BLOCK_MINUTES * BLOCK_MINUTES
         blocks = []
 
+        #pastram doar taskurile neterminate care nu au trecut de termen
         candidates = [
             task
             for task in tasks
