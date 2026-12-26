@@ -7,7 +7,7 @@ from studyplanner.tasks import add_item, toggle_item, delete_item, get_progress
 from studyplanner.validation import parse_text, parse_date, parse_points
 from studyplanner.validation import parse_difficulty, parse_minutes
 from studyplanner.planner import day_key, generate_plan
-from studyplanner.settings import DEFAULT_AVAILABILITY, default_settings
+from studyplanner.settings import DEFAULT_AVAILABILITY
 
 type_names = {"homework": "tema", "project": "proiect", "exam": "examen"}
 day_names = {
@@ -186,10 +186,16 @@ def show_study_plan(tasks):
     availability = get_availability()
     if availability is None:
         return
+    try:
+        settings = storage.load_settings()
+    except (OSError, ValueError) as error:
+        print("nu am putut incarca setarile prioritatii")
+        show_error(error)
+        return
     plan = generate_plan(
         tasks,
         availability,
-        default_settings(),
+        settings,
         date.today(),
     )
 
