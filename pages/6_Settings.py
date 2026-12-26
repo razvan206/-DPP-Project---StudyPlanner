@@ -16,6 +16,7 @@ DAY_NAMES = {
     "sun": "Duminica",
 }
 
+#literele din formula au nume mai usor de inteles in pagina
 WEIGHT_NAMES = {
     "U": "Urgenta",
     "I": "Importanta",
@@ -40,11 +41,14 @@ except (OSError, ValueError) as error:
     st.error(f"Nu am putut incarca materiile din task-uri: {error}")
     tasks = []
 
+#afisam slidere doar pentru materiile care apar in taskuri
 subjects = sorted({task.subject for task in tasks}, key=str.casefold)
 
+#dupa salvare refacem sliderele ca sa apara valorile noi
 if "priority_form_version" not in st.session_state:
     st.session_state["priority_form_version"] = 0
 
+#pastram mesajul pentru urmatoarea incarcare a paginii
 if "priority_settings_notice" in st.session_state:
     st.success(st.session_state.pop("priority_settings_notice"))
 
@@ -127,12 +131,14 @@ with st.container(border=True):
             value = st.session_state[
                 f"subject_multiplier_{form_version}_{subject}"
             ]
+            #valoarea 1 nu schimba scorul deci nu o salvam separat
             if value == 1.0:
                 multipliers.pop(subject, None)
             else:
                 multipliers[subject] = value
 
         try:
+            #ponderile se aduc la suma 1 inainte sa fie salvate
             updated_settings = {
                 "weights": normalize_weights(weights),
                 "subject_multipliers": multipliers,

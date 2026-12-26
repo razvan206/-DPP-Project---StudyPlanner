@@ -78,6 +78,7 @@ def load_availability(file_path=None):
     validate_availability(availability)
     return availability
 
+#validam setarile inainte sa fie folosite de planificator
 def validate_settings(settings):
     if not isinstance(settings, dict):
         raise ValueError("setarile trebuie sa fie un obiect")
@@ -89,6 +90,7 @@ def validate_settings(settings):
     weights = settings.get("weights", {})
     if not isinstance(weights, dict):
         raise ValueError("ponderile trebuie sa fie un obiect")
+    #normalizam ponderile ca suma lor sa fie 1
     normalized_weights = normalize_weights(weights)
 
     multipliers = settings.get("subject_multipliers", {})
@@ -96,6 +98,7 @@ def validate_settings(settings):
         raise ValueError("ponderile pe materii trebuie sa fie un obiect")
 
     validated_multipliers = {}
+    #fiecare multiplicator trebuie sa fie un numar pozitiv
     for subject, value in multipliers.items():
         if not isinstance(subject, str) or not subject.strip():
             raise ValueError("numele materiei trebuie sa fie text")
@@ -109,6 +112,7 @@ def validate_settings(settings):
         "subject_multipliers": validated_multipliers,
     }
 
+#salvam preferintele de prioritate separat de taskuri
 def save_settings(settings, file_path=None):
     if file_path is None:
         file_path = SETTINGS_FILE
@@ -120,6 +124,7 @@ def save_settings(settings, file_path=None):
 def load_settings(file_path=None):
     if file_path is None:
         file_path = SETTINGS_FILE
+    #la prima folosire nu exista fisier si luam valorile implicite
     if not file_path.exists():
         return default_settings()
     with open(file_path, "r", encoding="utf-8") as file:

@@ -106,6 +106,7 @@ except (OSError, ValueError) as error:
     st.stop()
 
 try:
+    #planul foloseste ponderile si multiplicatorii salvati in setari
     priority_settings = load_settings()
 except (OSError, ValueError) as error:
     st.error(f"Nu am putut incarca setarile prioritatii: {error}")
