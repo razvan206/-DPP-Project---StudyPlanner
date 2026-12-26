@@ -70,6 +70,30 @@ def chart_data_for_plan(plan: dict) -> pd.DataFrame:
     )
 
 
+def sessions_for_day(day: dict) -> list[dict]:
+    sessions = {}
+    #adunam blocurile de 30 de minute pentru acelasi task
+    for block in day["blocks"]:
+        session = sessions.setdefault(
+            block["task_id"],
+            {
+                "task_id": block["task_id"],
+                "title": block["title"],
+                "subject": block["subject"],
+                "minutes": 0,
+            },
+        )
+        session["minutes"] += block["minutes"]
+    return list(sessions.values())
+
+
+def session_widget_key(day: date, session: dict) -> str:
+    return (
+        f"study_session_{day.isoformat()}_"
+        f"{session['task_id']}_{session['minutes']}"
+    )
+
+
 WEEKDAY_NAMES = ("Luni", "Marti", "Miercuri", "Joi", "Vineri", "Sambata", "Duminica")
 
 st.set_page_config(page_title="Plan de studiu", layout="wide")
@@ -107,12 +131,16 @@ else:
         for task in tasks
         if task.status == "todo" and task.remaining_minutes > 0
     ]
+    sessions_by_day = [
+        (day, sessions_for_day(day))
+        for day in plan["days"]
+    ]
     allocated_minutes = sum(
         block["minutes"]
         for day in plan["days"]
         for block in day["blocks"]
     )
-    allocated_blocks = sum(len(day["blocks"]) for day in plan["days"])
+    session_count = sum(len(sessions) for _, sessions in sessions_by_day)
     unallocated_minutes = sum(task["minutes_left"] for task in plan["unallocated"])
 
     st.caption(
@@ -123,7 +151,7 @@ else:
     metric_columns = st.columns(4)
     metric_values = [
         ("Task-uri active", len(active_tasks)),
-        ("Sesiuni", allocated_blocks),
+        ("Sesiuni", session_count),
         ("Timp planificat", f"{allocated_minutes / 60:.1f} h"),
         ("Timp nealocat", f"{unallocated_minutes} min"),
     ]
@@ -173,48 +201,65 @@ else:
         "Sesiunile sunt afisate in ordinea recomandata. Ore exacte nu sunt "
         "calculate, deoarece disponibilitatea este introdusa in minute pe zi."
     )
-    for day in plan["days"]:
+    for day, day_sessions in sessions_by_day:
         weekday = WEEKDAY_NAMES[day["date"].weekday()]
         used_minutes = day["capacity"] - day["free_minutes"]
+        planned_day_minutes = sum(
+            session["minutes"]
+            for session in day_sessions
+        )
+        completed_day_minutes = sum(
+            session["minutes"]
+            for session in day_sessions
+            if st.session_state.get(
+                session_widget_key(day["date"], session),
+                False,
+            )
+        )
         with st.container(border=True):
             day_info, sessions = st.columns([1, 3])
             with day_info:
                 st.markdown(f"#### {weekday}")
                 st.caption(day["date"].strftime("%d.%m.%Y"))
                 if day["capacity"] > 0:
-                    progress = used_minutes / day["capacity"]
-                    st.progress(progress, text=f"{used_minutes} / {day['capacity']} min")
+                    st.markdown("**Timp ocupat din timpul disponibil**")
+                    st.progress(
+                        used_minutes / day["capacity"],
+                    )
+                    st.caption(
+                        f"ocupat {used_minutes} min | "
+                        f"libere {day['free_minutes']} min"
+                    )
                 else:
                     st.caption("Fara timp disponibil")
+                if planned_day_minutes:
+                    st.markdown("**Sesiuni terminate**")
+                    st.progress(
+                        completed_day_minutes / planned_day_minutes,
+                    )
+                    st.caption(
+                        f"studiat {completed_day_minutes} / "
+                        f"{planned_day_minutes} min"
+                    )
+                else:
+                    st.caption("Nicio sesiune planificata")
             with sessions:
                 if not day["blocks"]:
                     st.write("Nu sunt sesiuni planificate.")
                 else:
-                    task_minutes = {}
-                    for block in day["blocks"]:
-                        #adunam blocurile mici pentru acelasi task
-                        task = task_minutes.setdefault(
-                            block["task_id"],
-                            {
-                                "title": block["title"],
-                                "subject": block["subject"],
-                                "minutes": 0,
-                            },
-                        )
-                        task["minutes"] += block["minutes"]
-
-                    for session_number, task in enumerate(
-                        task_minutes.values(),
-                        start=1,
-                    ):
+                    for session_number, session in enumerate(day_sessions, start=1):
                         session_info, session_time = st.columns([4, 1])
                         with session_info:
                             st.markdown(
-                                f"**Sesiunea {session_number}: {task['subject']}**"
+                                f"**Sesiunea {session_number}: {session['subject']}**"
                             )
-                            st.caption(task["title"])
+                            st.caption(session["title"])
+                            st.checkbox(
+                                "Am terminat sesiunea",
+                                key=session_widget_key(day["date"], session),
+                            )
                         with session_time:
-                            st.metric("Durata", f"{task['minutes']} min")
+                            st.metric("Durata", f"{session['minutes']} min")
 
     if plan["unallocated"]:
         st.divider()
