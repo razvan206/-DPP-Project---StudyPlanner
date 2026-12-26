@@ -3,8 +3,8 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
-import studyplanner.settings as planner_settings
 import studyplanner.storage as storage
+import studyplanner.web_state as web_state
 from studyplanner.models import Task
 
 PAGE_PATH = Path(__file__).resolve().parents[1] / "pages" / "4_Study_Plan.py"
@@ -30,9 +30,17 @@ def test_study_plan_page_shows_chart_unallocated_work_and_download(monkeypatch):
     ]
     monkeypatch.setattr(storage, "load_tasks", lambda: tasks)
     monkeypatch.setattr(
-        planner_settings,
-        "DEFAULT_AVAILABILITY",
-        {"mon": 60, "tue": 60, "wed": 60, "thu": 60, "fri": 60, "sat": 60, "sun": 60},
+        web_state,
+        "get_availability",
+        lambda: {
+            "mon": 60,
+            "tue": 60,
+            "wed": 60,
+            "thu": 60,
+            "fri": 60,
+            "sat": 60,
+            "sun": 60,
+        },
     )
 
     page = AppTest.from_file(str(PAGE_PATH)).run()

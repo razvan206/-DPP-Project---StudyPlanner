@@ -5,8 +5,9 @@ import pandas as pd
 import streamlit as st
 
 from studyplanner.planner import generate_plan
-from studyplanner.settings import DEFAULT_AVAILABILITY, default_settings
+from studyplanner.settings import default_settings
 from studyplanner.storage import load_tasks
+from studyplanner.web_state import get_availability
 
 
 def plan_as_text(plan: dict) -> str:
@@ -81,11 +82,12 @@ except (OSError, ValueError) as error:
     st.error(f"Nu am putut incarca task-urile: {error}")
     st.stop()
 
+availability = get_availability()
 generate_clicked = st.button("Genereaza planul saptamanal", type="primary")
 if generate_clicked:
     st.session_state["study_plan"] = generate_plan(
         tasks,
-        DEFAULT_AVAILABILITY,
+        availability,
         default_settings(),
         date.today(),
         days=7,
@@ -98,7 +100,7 @@ if plan is None:
         st.write("Apasa butonul de mai sus pentru a-ti organiza urmatoarele 7 zile.")
         if not tasks:
             st.caption("Nu ai task-uri salvate momentan. Poti adauga unele din consola.")
-    st.caption("Disponibilitatea zilnica implicita este folosita pentru calcul.")
+    st.caption("Disponibilitatea salvata din pagina Setari este folosita pentru calcul.")
 else:
     active_tasks = [
         task
