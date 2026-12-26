@@ -2,7 +2,7 @@ import json
 from datetime import date
 import pytest
 from studyplanner.models import CheckListItem, Task
-from studyplanner.storage import load_tasks, save_tasks
+from studyplanner.storage import load_tasks, save_tasks, load_availability, save_availability
 
 def make_task(title, task_type):
     return Task(
@@ -117,3 +117,35 @@ def test_json_is_not_a_list(tmp_path):
         json.dump({}, file)
     with pytest.raises(ValueError):
         load_tasks(file_path)
+
+#verifica dacaa se returneaza None atunci cand utilizatorul nu are disponibilitatea salvata
+def test_missing_availability(tmp_path):
+    file_path = tmp_path / "availability.json"
+    assert load_availability(file_path) is None
+
+#verifica daca disponibilitatea este salvata  si incarcatav corect din json
+def test_save_and_load_availability(tmp_path):
+    file_path = tmp_path / "data" / "availability.json"
+    week = {"mon": 75, "tue": 0, "wed": 120, "thu": 60, "fri": 30, "sat": 90, "sun": 0}
+    save_availability(week, file_path)
+    assert load_availability(file_path) == week
+
+#verifica daca valorile invalide sunt respinse fara sa se piarda preferintele vechi
+def test_invalid_minutes_keep_saved_availability(tmp_path):
+    file_path = tmp_path / "availability.json"
+    week = {"mon": 0, "tue": 0, "wed": 0, "thu": 0, "fri": 0, "sat": 0, "sun": 0}
+    save_availability(week, file_path)
+    for minutes in [-1, 1441, 15.5, "60", True]:
+        invalid = week.copy()
+        invalid["mon"] = minutes
+        with pytest.raises(ValueError):
+            save_availability(invalid, file_path)
+    assert load_availability(file_path) == week
+
+#verif daca apare o eroare atunci cand lipsesc zile din sapt
+def test_incomplete_availability(tmp_path):
+    file_path = tmp_path / "availability.json"
+    with open(file_path, "w", encoding="utf-8") as file:
+        json.dump({"mon": 60}, file)
+    with pytest.raises(ValueError):
+        load_availability(file_path)
