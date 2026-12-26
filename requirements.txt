@@ -1,2 +1,5 @@
 pydantic>=2.14,<3
 pytest>=9.2,<10
+streamlit>=1.40,<2
+pandas>=2.2,<4
+altair>=5,<7
