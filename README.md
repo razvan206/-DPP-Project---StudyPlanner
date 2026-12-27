@@ -12,7 +12,8 @@ Aplicația are o interfață web, realizată cu Streamlit, și una pentru consol
 - **Filtrare și sortare**: după stare, materie și tip, respectiv după deadline sau prioritate.
 - **Plan săptămânal**: împarte timpul disponibil în sesiuni de 30 de minute, afișează un grafic pe materii și poate fi descărcat ca fișier text.
 - **Dashboard**: statistici generale, termene apropiate sau depășite, progres pe materii și activitatea din săptămâna curentă.
-- **Setări**: timpul disponibil în fiecare zi, ponderile priorității și importanța fiecărei materii.
+- **Disponibilitate** — selectarea intervalelor libere în calendarul săptămânal.
+- **Setări** — ponderile priorității și importanța fiecărei materii.
 
 ## Tehnologii
 
@@ -66,7 +67,7 @@ python3 main.py
 
 Pentru un prim plan de studiu:
 
-1. completează timpul disponibil în pagina **Setari**;
+1. selectează intervalele libere în pagina **Disponibilitate**;
 2. adaugă task-uri și completează câmpul **Minute ramase**, cu cel puțin 30 de minute;
 3. apasă **Genereaza planul saptamanal** în pagina **Plan de studiu**.
 
@@ -107,7 +108,8 @@ Testele acoperă modelele de date, validarea, operațiile cu task-uri, salvarea,
 │   ├── 1_Tasks.py          # lista de task-uri
 │   ├── 2_Add_Edit.py       # formularul de adăugare și editare
 │   ├── 3_Study_Plan.py     # planul săptămânal
-│   └── 4_Settings.py       # setările
+│   ├── 4_Settings.py       # setările
+│   └── 5_Availability.py   # calendarul de disponibilitate
 ├── studyplanner/
 │   ├── models.py           # modelele de date și constantele
 │   ├── validation.py       # verificarea datelor introduse
@@ -123,12 +125,12 @@ Testele acoperă modelele de date, validarea, operațiile cu task-uri, salvarea,
 └── docs/                   # documentația proiectului
 ```
 
-Datele se salvează în `data/tasks.json`, `data/availability.json` și `data/settings.json`. Aceste fișiere nu sunt incluse în Git.
+Datele se salvează în `data/tasks.json`, `data/availability.json`, `data/availability_intervals.json` și `data/settings.json`. Aceste fișiere nu sunt incluse în Git.
 
 ## Echipa
 
 | Membru | Contribuție principală |
 |---|---|
 | Răzvan | modelele de date, validarea, operațiile cu task-uri, lista și formularul de task-uri |
-| Alessia | salvarea datelor, interfața pentru consolă, dashboard-ul |
+| Alessia | salvarea datelor, interfața pentru consolă, dashboard-ul și calendarul de disponibilitate |
 | Ana | calculul priorității, generarea planului, paginile de plan și setări |
