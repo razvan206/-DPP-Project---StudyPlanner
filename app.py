@@ -2,8 +2,8 @@ from datetime import date
 import streamlit as st
 from studyplanner import web_state
 from studyplanner.planner import day_key
-from studyplanner.tasks import filter_by_status, get_progress, sort_by_deadline
-from studyplanner.ui import checklist_minutes, day_names
+from studyplanner.tasks import filter_by_status, sort_by_deadline
+from studyplanner.ui import checklist_minutes, checklist_progress, day_names
 
 def format_time(minutes):
     hours = minutes // 60
@@ -61,11 +61,8 @@ def show_deadlines(pending, today):
 def task_progress(task):
     if task.is_done:
         return 1
-    total, remaining = checklist_minutes(task)
-    if total > 0:
-        return (total - remaining) / total
     #daca lipsesc estimarri, folosim numarul de bife
-    return get_progress(task)
+    return checklist_progress(task)
 
 def show_subject_progress(tasks):
     st.subheader("progres pe materii")

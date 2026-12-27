@@ -57,10 +57,24 @@ def test_save_and_load_tasks(tmp_path):
     assert tasks[0] == homework
     assert tasks[1] == project
 
+def test_failed_save_keeps_old_tasks(tmp_path, monkeypatch):
+    file_path = tmp_path / "tasks.json"
+    task = make_task("tema 1", "homework")
+    save_tasks([task], file_path)
+
+    def failed_write(data, file, indent, ensure_ascii):
+        file.write("[")
+        raise OSError("nu mai este spatiu pe disc")
+
+    monkeypatch.setattr(json, "dump", failed_write)
+    with pytest.raises(OSError):
+        save_tasks([], file_path)
+    assert load_tasks(file_path) == [task]
+
 def test_save_and_load_checklist(tmp_path):
     file_path = tmp_path / "tasks.json"
     task = make_task("tema 1", "homework")
-    first = CheckListItem(name="parsare", done=True, minutes=30)
+    first = CheckListItem(name="parsare", done=True, done_date=date(2027, 1, 5), minutes=30)
     second = CheckListItem(name="teste", minutes=90)
     task.checklist = [first, second]
     save_tasks([task], file_path)
@@ -84,6 +98,20 @@ def test_load_old_chapters(tmp_path):
     assert len(exam.checklist) == 2
     assert exam.checklist[0].name == "clase"
     assert exam.checklist[1].name == "mostenire"
+
+def test_load_exam_with_chapters_and_checklist(tmp_path):
+    file_path = tmp_path / "tasks.json"
+    exam = make_task("examen poo", "exam")
+    exam.details = {"chapters": [" Clase ", "mostenire"]}
+    first = CheckListItem(name="clase", done=True, done_date=date(2027, 1, 5))
+    exam.checklist = [first]
+    save_tasks([exam], file_path)
+
+    loaded = load_tasks(file_path)[0]
+    assert "chapters" not in loaded.details
+    assert len(loaded.checklist) == 2
+    assert loaded.checklist[0] == first
+    assert loaded.checklist[1].name == "mostenire"
 
 #pytest.raises verifica daca apare eroarea asteptata
 def test_chapters_not_a_list(tmp_path):

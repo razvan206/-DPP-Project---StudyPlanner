@@ -2,8 +2,8 @@ from datetime import date, timedelta
 import streamlit as st
 from studyplanner import storage
 from studyplanner.settings import DEFAULT_AVAILABILITY
-from studyplanner.tasks import find_task, find_item, toggle_item
-from studyplanner.ui import checklist_minutes
+from studyplanner.tasks import find_task, find_item
+from studyplanner.ui import toggle_task_item
 
 def reload_tasks():
     try:
@@ -77,13 +77,10 @@ def toggle_checklist_item(task_id, item_id):
     old_done = item.done
     old_date = item.done_date
     old_minutes = task.remaining_minutes
+    old_status = task.status
 
     #toggle item modifica atat bifa cat si data bifarii
-    toggle_item(task, item_id)
-    total, remaining = checklist_minutes(task)
-    if total > 0:
-        task.remaining_minutes = remaining
-
+    toggle_task_item(tasks, task, item)
     if save_changes():
         return True
 
@@ -91,6 +88,7 @@ def toggle_checklist_item(task_id, item_id):
     item.done = old_done
     item.done_date = old_date
     task.remaining_minutes = old_minutes
+    task.status = old_status
     return False
 
 def get_weekly_activity(today=None):
