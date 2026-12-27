@@ -1,5 +1,7 @@
+from datetime import date
 import main
 from studyplanner import storage, ui
+from studyplanner.models import Task, CheckListItem
 from studyplanner.settings import DEFAULT_AVAILABILITY
 
 
@@ -21,6 +23,38 @@ def test_main_opens_plan_without_asking_for_a_task(monkeypatch):
     main.main()
 
     assert shown_plans == [[]]
+
+def test_uncheck_reopens_task(monkeypatch):
+    task = Task(title="tema", subject="poo", task_type="homework",
+                deadline=date.today(), points=5, difficulty=3, status="done")
+    first = CheckListItem(name="citire", minutes=30, done=True, done_date=date.today())
+    second = CheckListItem(name="teste", minutes=90, done=True, done_date=date.today())
+    task.checklist = [first, second]
+    monkeypatch.setattr("builtins.input", lambda _: "2")
+    ui.change_item([task], task, 1)
+
+    assert task.status == "todo"
+    assert not second.done
+    assert second.done_date is None
+    assert task.remaining_minutes == 90
+    assert ui.progress_text(task) == "25%"
+
+def test_delete_last_item(monkeypatch):
+    task = Task(title="tema", subject="poo", task_type="homework",
+                deadline=date.today(), points=5, difficulty=3, remaining_minutes=90)
+    answers = iter(["1", "da", "1", "da"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+
+    task.checklist = [CheckListItem(name="teste", minutes=90)]
+    ui.change_item([task], task, 3)
+    assert task.checklist == []
+    assert task.remaining_minutes == 0
+
+    task.remaining_minutes = 60
+    task.checklist = [CheckListItem(name="citire")]
+    ui.change_item([task], task, 3)
+    assert task.checklist == []
+    assert task.remaining_minutes == 60
 
 #verif daca utilizatorul este intrebat o singura dataa despre disponibilitate
 def test_plan_asks_for_availability_only_once(tmp_path, monkeypatch, capsys):

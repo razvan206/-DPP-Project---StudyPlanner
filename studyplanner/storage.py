@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from studyplanner.models import Task
 from studyplanner.settings import DEFAULT_AVAILABILITY
 from studyplanner.tasks import add_item
@@ -8,15 +9,20 @@ TASKS_FILE = Path(__file__).resolve().parent.parent / "data" / "tasks.json"
 AVAILABILITY_FILE = TASKS_FILE.parent / "availability.json"
 MINUTES_PER_DAY = 24 * 60
 
+def save_json(data, file_path):
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=file_path.parent) as folder:
+        temp_path = Path(folder) / file_path.name
+        with open(temp_path, "w", encoding="utf-8") as file:
+            json.dump(data, file, indent=4, ensure_ascii=False)
+        temp_path.replace(file_path)
+
 def save_tasks(tasks: list[Task], file_path: Path = TASKS_FILE) -> None:
     # salveaza toate task urile intr un fisier json
-    file_path.parent.mkdir(parents=True, exist_ok=True)
     data = []
     for task in tasks:
         data.append(task.model_dump(mode="json"))
-
-    with open(file_path, "w", encoding="utf-8") as file:
-        json.dump(data, file, indent=4, ensure_ascii=False)
+    save_json(data, file_path)
 
 def load_tasks(file_path: Path = TASKS_FILE) -> list[Task]:
     # la prima utilizare, fisierul nu exista inca
@@ -37,10 +43,16 @@ def load_tasks(file_path: Path = TASKS_FILE) -> list[Task]:
             chapters = task.details.pop("chapters")
             if not isinstance(chapters, list):
                 raise ValueError("campul 'chapters' trebuie sa contina o lista de nume")
+            names = []
+            for item in task.checklist:
+                names.append(item.name.strip().lower())
             for name in chapters:
                 if not isinstance(name, str):
                     raise ValueError("numele capitolului trebuie sa fie text")
-                add_item(task, name)
+                chapter = name.strip().lower()
+                if chapter not in names:
+                    add_item(task, name)
+                    names.append(chapter)
 
         tasks.append(task)
     return tasks
@@ -57,9 +69,7 @@ def save_availability(availability, file_path=None):
     if file_path is None:
         file_path = AVAILABILITY_FILE
     validate_availability(availability)
-    file_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(file_path, "w", encoding="utf-8") as file:
-        json.dump(availability, file, indent=4)
+    save_json(availability, file_path)
 
 def load_availability(file_path=None):
     if file_path is None:

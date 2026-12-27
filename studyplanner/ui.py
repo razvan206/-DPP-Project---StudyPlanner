@@ -104,15 +104,16 @@ def read_remaining_minutes(task):
         return remaining
     return read_field("remaining_minutes", task.remaining_minutes)
 
-def progress_text(task):
+def checklist_progress(task):
     total, remaining = checklist_minutes(task)
     if total > 0:
-        finished = total - remaining
-        progress = finished / total
+        return (total - remaining) / total
     else:
         #daca lipsesc estimari, numar bifele
-        progress = get_progress(task)
-    percent = round(progress * 100)
+        return get_progress(task)
+
+def progress_text(task):
+    percent = round(checklist_progress(task) * 100)
     return str(percent) + "%"
 
 def status_text(task):
@@ -346,23 +347,40 @@ def choose_item(task):
         return None
     return task.checklist[number - 1]
 
+def sync_remaining_minutes(task):
+    total, remaining = checklist_minutes(task)
+    if total > 0:
+        task.remaining_minutes = remaining
+
+def toggle_task_item(tasks, task, item):
+    toggle_item(task, item.id)
+    if task.is_done and not item.done:
+        set_done(tasks, task.id, False)
+    sync_remaining_minutes(task)
+
 def change_item(tasks, task, option):
     if option == 1:
         item = choose_item(task)
         if item is None:
             return
-        toggle_item(task, item.id)
+        toggle_task_item(tasks, task, item)
         if get_progress(task) == 1 and not task.is_done:
             if confirm("marchezi task-ul ca terminat?"):
                 set_done(tasks, task.id)
+        return
     elif option == 2:
+        old_count = len(task.checklist)
         read_items(task)
+        if task.is_done and len(task.checklist) > old_count:
+            set_done(tasks, task.id, False)
     elif option == 3:
         item = choose_item(task)
         if item is None:
             return
         if confirm(f"stergi elementul {item.name}?"):
             delete_item(task, item.id)
+            if not task.checklist and item.minutes > 0:
+                task.remaining_minutes = 0
     elif option == 4:
         item = choose_item(task)
         if item is None:
@@ -370,9 +388,7 @@ def change_item(tasks, task, option):
         item.name = read_field("name", item.name)
         item.minutes = read_field("minutes", item.minutes)
 
-    total, remaining = checklist_minutes(task)
-    if total > 0:
-        task.remaining_minutes = remaining
+    sync_remaining_minutes(task)
 
 def edit_checklist(tasks, task):
     while True:
