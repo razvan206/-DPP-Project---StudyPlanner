@@ -8,7 +8,7 @@ DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
 def day_key(day: date) -> str:
-    #transformam ziua in cheia folosita de disponibilitate
+    #obtinem prescurtarea zilei pentru disponibilitate
     return DAY_KEYS[day.weekday()]
 
 

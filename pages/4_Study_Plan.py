@@ -5,8 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from studyplanner.planner import generate_plan
-from studyplanner.settings import default_settings
-from studyplanner.storage import load_tasks
+from studyplanner.storage import load_settings, load_tasks
 from studyplanner.web_state import get_availability
 
 
@@ -106,13 +105,20 @@ except (OSError, ValueError) as error:
     st.error(f"Nu am putut incarca task-urile: {error}")
     st.stop()
 
+try:
+    #planul foloseste ponderile si multiplicatorii salvati in setari
+    priority_settings = load_settings()
+except (OSError, ValueError) as error:
+    st.error(f"Nu am putut incarca setarile prioritatii: {error}")
+    st.stop()
+
 availability = get_availability()
 generate_clicked = st.button("Genereaza planul saptamanal", type="primary")
 if generate_clicked:
     st.session_state["study_plan"] = generate_plan(
         tasks,
         availability,
-        default_settings(),
+        priority_settings,
         date.today(),
         days=7,
     )

@@ -24,6 +24,25 @@ def test_main_opens_plan_without_asking_for_a_task(monkeypatch):
 
     assert shown_plans == [[]]
 
+
+def test_console_plan_uses_saved_priority_settings(monkeypatch):
+    saved_settings = {
+        "weights": {"U": 0.4, "I": 0.2, "D": 0.2, "L": 0.2},
+        "subject_multipliers": {"POO": 1.5},
+    }
+    received_settings = {}
+    monkeypatch.setattr(ui.storage, "load_settings", lambda: saved_settings)
+    monkeypatch.setattr(ui, "get_availability", lambda: {})
+
+    def generate_plan(tasks, availability, settings, start):
+        received_settings.update(settings)
+        return {"days": [], "unallocated": []}
+
+    monkeypatch.setattr(ui, "generate_plan", generate_plan)
+
+    ui.show_study_plan([])
+
+    assert received_settings == saved_settings
 def test_uncheck_reopens_task(monkeypatch):
     task = Task(title="tema", subject="poo", task_type="homework",
                 deadline=date.today(), points=5, difficulty=3, status="done")
