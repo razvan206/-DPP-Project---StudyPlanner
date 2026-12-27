@@ -2,11 +2,16 @@ import streamlit as st
 from studyplanner.storage import load_tasks, save_tasks
 from studyplanner.priority import final_score, level
 from studyplanner.models import CheckListItem, Task, TASK_TYPES
-from studyplanner.tasks import sort_by_deadline, get_progress, add_task, remove_task, set_done, filter_by_status, filter_by_subject, filter_by_type
+from studyplanner.tasks import sort_by_deadline, get_progress, add_task, remove_task, set_done, filter_by_status, filter_by_subject, filter_by_type, toggle_item
 from datetime import date
-
+from studyplanner.ui import toggle_task_item
+from studyplanner.web_state import get_availability
 
 LEVEL_COLORS = {"Critica": "red", "Mare": "orange", "Medie": "blue", "Mica": "gray"}
+
+if "snow_shown" not in st.session_state:
+    st.session_state["snow_shown"] = True
+    st.snow()
 
 @st.dialog("Stergi task-ul?")
 def confirm_delete(task):
@@ -14,9 +19,11 @@ def confirm_delete(task):
     if st.button("Da, sterge"):
         remove_task(tasks, task.id)
         save_tasks(tasks)
+        st.session_state["tasks"] = tasks
         st.rerun() 
 
 tasks = load_tasks()
+availability = get_availability()
 
 col1, col2 = st.columns([2,1], vertical_alignment = "bottom")
 with col1:
@@ -62,13 +69,22 @@ for task in sort_by_deadline(visible3):
         st.caption(f"{task.subject} - {task.task_type}")
 
         if not task.is_done:
-            score = final_score(task, date.today())
+            score = final_score(task, date.today(), availability)
             priority = level(score)
             st.badge(f"Prioritate {level(score).lower()} ({score:.0f})", color=LEVEL_COLORS[priority])
 
         if task.checklist:
             progress = get_progress(task)
             st.progress(progress, text=f"{progress:.0%}")
+
+            with st.expander("Checklist"):
+                for item in task.checklist:
+                    checked = st.checkbox(item.name, value = item.done, key = f"item_{item.id}")
+                    if checked != item.done : 
+                        toggle_task_item(tasks,task,item)
+                        save_tasks(tasks)
+                        st.session_state["tasks"] = tasks
+                        st.rerun()
 
         col1, col2, col3, col4 = st.columns([4,1,1,2])
         col1.metric("Deadline",task.deadline.strftime("%d.%m.%Y"))
@@ -86,6 +102,7 @@ for task in sort_by_deadline(visible3):
             if st.button(label, icon=icon, key=f"done_{task.id}", width="stretch"):
                 set_done(tasks, task.id, not task.is_done)
                 save_tasks(tasks)
+                st.session_state["tasks"] = tasks
                 st.toast(":blue[Task actualizat.]")
                 st.rerun()
         with col6:
