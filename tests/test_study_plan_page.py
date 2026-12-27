@@ -8,7 +8,7 @@ import studyplanner.web_state as web_state
 import studyplanner.planner as planner
 from studyplanner.models import Task
 
-PAGE_PATH = Path(__file__).resolve().parents[1] / "pages" / "4_Study_Plan.py"
+PAGE_PATH = Path(__file__).resolve().parents[1] / "pages" / "3_Study_Plan.py"
 
 
 def make_task(title, deadline, remaining_minutes):

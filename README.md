@@ -106,8 +106,8 @@ Testele acoperă modelele de date, validarea, operațiile cu task-uri, salvarea,
 ├── pages/
 │   ├── 1_Tasks.py          # lista de task-uri
 │   ├── 2_Add_Edit.py       # formularul de adăugare și editare
-│   ├── 4_Study_Plan.py     # planul săptămânal
-│   └── 6_Settings.py       # setările
+│   ├── 3_Study_Plan.py     # planul săptămânal
+│   └── 4_Settings.py       # setările
 ├── studyplanner/
 │   ├── models.py           # modelele de date și constantele
 │   ├── validation.py       # verificarea datelor introduse

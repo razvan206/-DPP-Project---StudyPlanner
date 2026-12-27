@@ -6,7 +6,7 @@ from streamlit.testing.v1 import AppTest
 import studyplanner.storage as storage
 from studyplanner.settings import default_settings
 
-PAGE_PATH = Path(__file__).resolve().parents[1] / "pages" / "6_Settings.py"
+PAGE_PATH = Path(__file__).resolve().parents[1] / "pages" / "4_Settings.py"
 
 
 def click_button(page, label):
