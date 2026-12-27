@@ -125,4 +125,11 @@ def main():
     show_weekly_activity(today)
 
 if __name__ == "__main__":
-    main()
+    page = st.navigation([
+        st.Page(main, title="Dashboard", icon=":material/dashboard:", default=True),
+        st.Page("pages/1_Tasks.py", title="Task-uri", icon=":material/checklist:"),
+        st.Page("pages/2_Add_Edit.py", title="Adauga task", icon=":material/edit:"),
+        st.Page("pages/4_Study_Plan.py", title="Plan de studiu", icon=":material/calendar_month:"),
+        st.Page("pages/6_Settings.py", title="Setari", icon=":material/settings:"),
+    ])
+    page.run()

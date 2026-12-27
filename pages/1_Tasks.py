@@ -2,11 +2,15 @@ import streamlit as st
 from studyplanner.storage import load_tasks, save_tasks
 from studyplanner.priority import final_score, level
 from studyplanner.models import CheckListItem, Task, TASK_TYPES
-from studyplanner.tasks import sort_by_deadline, get_progress, add_task, remove_task, set_done, filter_by_status, filter_by_subject, filter_by_type
+from studyplanner.tasks import sort_by_deadline, get_progress, add_task, remove_task, set_done, filter_by_status, filter_by_subject, filter_by_type, toggle_item
 from datetime import date
 
 
 LEVEL_COLORS = {"Critica": "red", "Mare": "orange", "Medie": "blue", "Mica": "gray"}
+
+if "snow_shown" not in st.session_state:
+    st.session_state["snow_shown"] = True
+    st.snow()
 
 @st.dialog("Stergi task-ul?")
 def confirm_delete(task):
@@ -14,6 +18,7 @@ def confirm_delete(task):
     if st.button("Da, sterge"):
         remove_task(tasks, task.id)
         save_tasks(tasks)
+        st.session_state["tasks"] = tasks
         st.rerun() 
 
 tasks = load_tasks()
@@ -70,6 +75,15 @@ for task in sort_by_deadline(visible3):
             progress = get_progress(task)
             st.progress(progress, text=f"{progress:.0%}")
 
+            with st.expander("Checklist"):
+                for item in task.checklist:
+                    checked = st.checkbox(item.name, value = item.done, key = f"item_{item.id}")
+                    if checked != item.done : 
+                        toggle_item(task,item.id)
+                        save_tasks(tasks)
+                        st.session_state["tasks"] = tasks
+                        st.rerun()
+
         col1, col2, col3, col4 = st.columns([4,1,1,2])
         col1.metric("Deadline",task.deadline.strftime("%d.%m.%Y"))
         col2.metric("Puncte", task.points)
@@ -86,6 +100,7 @@ for task in sort_by_deadline(visible3):
             if st.button(label, icon=icon, key=f"done_{task.id}", width="stretch"):
                 set_done(tasks, task.id, not task.is_done)
                 save_tasks(tasks)
+                st.session_state["tasks"] = tasks
                 st.toast(":blue[Task actualizat.]")
                 st.rerun()
         with col6:

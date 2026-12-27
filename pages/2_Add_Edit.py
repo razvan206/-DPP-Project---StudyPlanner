@@ -79,6 +79,7 @@ if st.button(text, icon=icon):
         else:
             update_task(tasks,edit_id,task_nou.model_dump(exclude = {"status", "manual_boost", "pinned_level"}))
         save_tasks(tasks)
+        st.session_state["tasks"] = tasks
         st.session_state.pop("edit_id",None)
         st.switch_page("pages/1_Tasks.py")
     except ValueError as error:
