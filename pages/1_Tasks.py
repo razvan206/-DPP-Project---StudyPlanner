@@ -1,6 +1,6 @@
 import streamlit as st 
-from studyplanner.storage import load_tasks, save_tasks
-from studyplanner.priority import final_score, level
+from studyplanner.storage import load_tasks, save_tasks, load_settings
+from studyplanner.priority import final_score, level, sort_by_priority
 from studyplanner.models import CheckListItem, Task, TASK_TYPES
 from studyplanner.tasks import sort_by_deadline, get_progress, add_task, remove_task, set_done, filter_by_status, filter_by_subject, filter_by_type, toggle_item
 from datetime import date
@@ -8,7 +8,8 @@ from studyplanner.ui import toggle_task_item
 from studyplanner.web_state import get_availability
 
 LEVEL_COLORS = {"Critica": "red", "Mare": "orange", "Medie": "blue", "Mica": "gray"}
-
+TYPES = {"Tema": "homework", "Proiect": "project", "Examen": "exam"}
+REVERSED_TYPES = {"homework" : "Tema", "project" : "Proiect", "exam" : "Examen"}
 if "snow_shown" not in st.session_state:
     st.session_state["snow_shown"] = True
     st.snow()
@@ -24,6 +25,7 @@ def confirm_delete(task):
 
 tasks = load_tasks()
 availability = get_availability()
+settings = load_settings()
 
 col1, col2 = st.columns([2,1], vertical_alignment = "bottom")
 with col1:
@@ -53,23 +55,29 @@ if status2 != "Toate":
     visible2 = filter_by_subject(visible2, status2)
 
 visible3 = visible2
-status3 = st.sidebar.selectbox("Filtru dupa tip", ["Toate"] + TASK_TYPES)
+status3 = st.sidebar.selectbox("Filtru dupa tip", ["Toate"] + list(TYPES.keys()))
 
 if status3 != "Toate":
-    visible3 = filter_by_type(visible3,status3)
+    visible3 = filter_by_type(visible3,TYPES[status3])
 
 st.html('<style>[data-testid="stDialog"] { align-items: center; }</style>')
 
-for task in sort_by_deadline(visible3):
+order = st.sidebar.selectbox("Sorteaza dupa", ["Deadline", "Prioritate"])
+if order == "Prioritate":
+    sorted_tasks = sort_by_priority(visible3, date.today(), availability, settings)
+else:
+    sorted_tasks = sort_by_deadline(visible3)
+
+for task in sorted_tasks:
     with st.container(border=True):
         if task.is_done:
             st.subheader(f":green[:material/check_circle:] ~~{task.title}~~")
         else:
             st.subheader(task.title)
-        st.caption(f"{task.subject} - {task.task_type}")
+        st.caption(f"{task.subject} - {REVERSED_TYPES[task.task_type]}")
 
         if not task.is_done:
-            score = final_score(task, date.today(), availability)
+            score = final_score(task, date.today(), availability, settings)
             priority = level(score)
             st.badge(f"Prioritate {level(score).lower()} ({score:.0f})", color=LEVEL_COLORS[priority])
 
