@@ -129,6 +129,7 @@ if __name__ == "__main__":
         st.Page(main, title="Dashboard", icon=":material/dashboard:", default=True),
         st.Page("pages/1_Tasks.py", title="Task-uri", icon=":material/checklist:"),
         st.Page("pages/2_Add_Edit.py", title="Adauga task", icon=":material/edit:"),
+        st.Page("pages/5_Availability.py", title="Disponibilitate", icon=":material/schedule:"),
         st.Page("pages/3_Study_Plan.py", title="Plan de studiu", icon=":material/calendar_month:"),
         st.Page("pages/4_Settings.py", title="Setari", icon=":material/settings:"),
     ])
