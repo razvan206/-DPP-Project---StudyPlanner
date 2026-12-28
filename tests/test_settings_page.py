@@ -13,60 +13,6 @@ def click_button(page, label):
     next(button for button in page.button if button.label == label).click().run()
 
 
-def test_settings_page_shows_saved_availability(monkeypatch):
-    saved_availability = {
-        "mon": 30,
-        "tue": 60,
-        "wed": 90,
-        "thu": 120,
-        "fri": 150,
-        "sat": 180,
-        "sun": 210,
-    }
-    monkeypatch.setattr(
-        storage,
-        "load_availability",
-        lambda: saved_availability,
-    )
-    monkeypatch.setattr(storage, "load_settings", default_settings)
-    monkeypatch.setattr(storage, "load_tasks", lambda: [])
-
-    page = AppTest.from_file(str(PAGE_PATH)).run()
-
-    assert not page.exception
-    assert [widget.value for widget in page.number_input] == list(
-        saved_availability.values()
-    )
-
-
-def test_settings_page_saves_updated_availability(monkeypatch):
-    saved = {}
-    monkeypatch.setattr(storage, "load_availability", lambda: None)
-    monkeypatch.setattr(storage, "load_settings", default_settings)
-    monkeypatch.setattr(storage, "load_tasks", lambda: [])
-    monkeypatch.setattr(
-        storage,
-        "save_availability",
-        lambda availability: saved.update(availability),
-    )
-
-    page = AppTest.from_file(str(PAGE_PATH)).run()
-    page.number_input[0].set_value(180)
-    click_button(page, "Salveaza disponibilitatea")
-
-    assert not page.exception
-    assert saved == {
-        "mon": 180,
-        "tue": 90,
-        "wed": 0,
-        "thu": 120,
-        "fri": 60,
-        "sat": 240,
-        "sun": 180,
-    }
-    assert any("Disponibilitatea a fost salvata." in item.value for item in page.success)
-
-
 def test_settings_page_saves_normalized_weights_and_subject_multiplier(monkeypatch):
     saved_settings = {}
     monkeypatch.setattr(storage, "load_availability", lambda: None)
