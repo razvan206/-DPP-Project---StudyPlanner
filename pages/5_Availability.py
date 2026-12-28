@@ -1,16 +1,10 @@
-import json
 from datetime import date, timedelta
 import streamlit as st
-from app import format_time
 from studyplanner import storage
 from studyplanner.models import BLOCK_MINUTES
 from studyplanner.planner import DAY_KEYS
-from studyplanner.ui import day_names
-
-intervals_file = storage.AVAILABILITY_FILE.with_name("availability_intervals.json")
-
-def monday_of(day):
-    return day - timedelta(days=day.weekday())
+from studyplanner.ui import day_names, format_time
+from studyplanner.web_state import monday_of
 
 def change_week(offset):
     st.session_state["availability_monday"] += timedelta(weeks=offset)
@@ -23,12 +17,14 @@ def valid_interval(interval):
     return type(start) is int and type(end) is int and 0 <= start < end <= storage.MINUTES_PER_DAY
 
 def load_weeks(monday):
+    intervals_file = storage.calendar_file()
     weeks = {}
     if intervals_file.exists():
-        weeks = json.loads(intervals_file.read_text(encoding="utf-8"))
+        weeks = storage.load_json(intervals_file)
         if not isinstance(weeks, dict):
             raise ValueError("program invalid")
-        if weeks.keys() & DAY_KEYS:
+        #in formatul vechi zilele erau salvate fara data saptamanii
+        if any(day in weeks for day in DAY_KEYS):
             saved_date = date.fromtimestamp(intervals_file.stat().st_mtime)
             weeks = {monday_of(saved_date).isoformat(): weeks}
 
@@ -72,32 +68,23 @@ def change_hours(intervals, selected, erase):
 def save_day(weeks, monday, day, updated, undo=False):
     week = weeks[monday.isoformat()]
     before = week[day]
+    #planul foloseste doar urmatoarele 7 zile
     selected_date = monday + timedelta(days=DAY_KEYS.index(day))
-    previous = None
-    minutes_saved = False
+    minutes = None
+    if 0 <= (selected_date - date.today()).days < 7:
+        intervals = join_intervals(updated) if undo else updated
+        blocks = sum((end - start) // BLOCK_MINUTES for start, end in intervals)
+        minutes = blocks * BLOCK_MINUTES
+
+    week[day] = updated
     try:
-        #planul foloseste doar urmatoarele 7 zile
-        if 0 <= (selected_date - date.today()).days < 7:
-            intervals = join_intervals(updated) if undo else updated
-            blocks = sum((end - start) // BLOCK_MINUTES for start, end in intervals)
-            previous = storage.load_availability()
-            minutes = previous.copy() if previous else dict.fromkeys(DAY_KEYS, 0)
-            minutes[day] = blocks * BLOCK_MINUTES
-            storage.save_availability(minutes)
-            minutes_saved = True
-        week[day] = updated
-        storage.save_json(weeks, intervals_file)
+        storage.save_calendar(weeks, day, minutes)
     except (OSError, ValueError):
         week[day] = before
-        #daca nu s au salvat orelle, refacem disponibilitatea de dinainte
-        if minutes_saved and previous is None:
-            storage.AVAILABILITY_FILE.unlink(missing_ok=True)
-        elif minutes_saved:
-            storage.save_availability(previous)
         st.error("nu am putut salva programul, incearca din nou")
         return
 
-    if minutes_saved:
+    if minutes is not None:
         st.session_state.pop("study_plan", None)
     if undo:
         del st.session_state["undo_hours"]
