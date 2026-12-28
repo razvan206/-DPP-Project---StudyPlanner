@@ -3,26 +3,10 @@ import streamlit as st
 from studyplanner import web_state
 from studyplanner.planner import day_key
 from studyplanner.tasks import filter_by_status, sort_by_deadline
-from studyplanner.ui import checklist_minutes, checklist_progress, day_names
-
-def format_time(minutes):
-    hours = minutes // 60
-    rest = minutes % 60
-    if hours == 0:
-        return f"{minutes} min"
-    if rest == 0:
-        return f"{hours} h"
-    return f"{hours} h {rest} min"
+from studyplanner.ui import checklist_progress, day_names, format_time, remaining_minutes
 
 def show_statistics(tasks, pending):
-    minutes = 0
-    for task in pending:
-        total, remaining = checklist_minutes(task)
-        if total > 0:
-            minutes += remaining
-        else:
-            minutes += task.remaining_minutes
-
+    minutes = sum(remaining_minutes(task) for task in pending)
     finished = len(tasks) - len(pending)
     columns = st.columns(4)
     columns[0].metric("total task-uri", len(tasks))
@@ -36,6 +20,9 @@ def show_deadlines(pending, today):
     upcoming = []
     for task in sort_by_deadline(pending):
         days = (task.deadline - today).days
+        #includem ziuua de azi si urmatoarele 6 zile
+        if days >= 7:
+            break
         row = {
             "termen": task.deadline,
             "task": task.title,
@@ -43,8 +30,7 @@ def show_deadlines(pending, today):
         }
         if days < 0:
             overdue.append(row)
-        elif days < 7:
-            #includem ziuua de azi si urmatoarele 6 zile
+        else:
             upcoming.append(row)
 
     dates = {"termen": st.column_config.DateColumn(format="DD.MM.YYYY")}
@@ -71,14 +57,12 @@ def show_subject_progress(tasks):
         subject = task.subject.strip().lower()
         if subject not in subjects:
             subjects[subject] = []
-        subjects[subject].append(task)
+        subjects[subject].append(task_progress(task))
 
     #facemm media progresului tas urilor de la fiecare materie
     for subject in sorted(subjects):
-        total = 0
-        for task in subjects[subject]:
-            total += task_progress(task)
-        average = total / len(subjects[subject])
+        values = subjects[subject]
+        average = sum(values) / len(values)
         percent = round(average * 100)
         st.progress(percent, text=f"{subject} · {percent}%")
 
@@ -113,7 +97,7 @@ def main():
         show_statistics(tasks, pending)
 
     if not tasks:
-        st.info("adauga primul task din consola, apoi apasa pe «reincarca datele»")
+        st.info("poti adauga primul task din pagina «Adauga task» sau din consola")
         return
 
     left, right = st.columns([3, 2], gap="large")
