@@ -51,6 +51,8 @@ Aplicația are o interfață web, realizată cu Streamlit, și una pentru consol
 
 ## Utilizare
 
+La deschiderea unui terminal nou, reactiveaza mediul virtual din folderul proiectului cu `source .venv/bin/activate` pe macOS sau Linux ori cu `.venv\Scripts\activate` pe Windows.
+
 **Interfața web**
 
 ```bash
