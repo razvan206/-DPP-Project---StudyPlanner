@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from studyplanner.planner import generate_plan
-from studyplanner.storage import load_settings, load_tasks
+from studyplanner.storage import load_calendar, load_settings, load_tasks
 from studyplanner.web_state import get_availability
 
 
@@ -17,8 +17,16 @@ def plan_as_text(plan: dict) -> str:
         if not day["blocks"]:
             lines.append("  Nu sunt sesiuni planificate.")
         for block in day["blocks"]:
+            #adaugam orele doar daca au fost salvate in calendar
+            interval = ""
+            if block["start_minute"] is not None:
+                interval = (
+                    f"{format_clock(block['start_minute'])}-"
+                    f"{format_clock(block['end_minute'])} - "
+                )
             lines.append(
-                f"  {block['minutes']} min - {block['title']} ({block['subject']})"
+                f"  {interval}{block['minutes']} min - "
+                f"{block['title']} ({block['subject']})"
             )
 
     if plan["unallocated"]:
@@ -32,6 +40,10 @@ def plan_as_text(plan: dict) -> str:
         lines.append("\nNu sunt task-uri nealocate.")
 
     return "\n".join(lines)
+
+
+def format_clock(minutes: int) -> str:
+    return f"{minutes // 60:02}:{minutes % 60:02}"
 
 
 def chart_data_for_plan(plan: dict) -> pd.DataFrame:
@@ -70,26 +82,40 @@ def chart_data_for_plan(plan: dict) -> pd.DataFrame:
 
 
 def sessions_for_day(day: dict) -> list[dict]:
-    sessions = {}
-    #adunam blocurile de 30 de minute pentru acelasi task
+    sessions = []
+    #lipim sloturile vecine ale aceluiasi task intr-o singura sesiune
     for block in day["blocks"]:
-        session = sessions.setdefault(
-            block["task_id"],
-            {
-                "task_id": block["task_id"],
-                "title": block["title"],
-                "subject": block["subject"],
-                "minutes": 0,
-            },
-        )
-        session["minutes"] += block["minutes"]
-    return list(sessions.values())
+        start_minute = block["start_minute"]
+        end_minute = block["end_minute"]
+        previous = sessions[-1] if sessions else None
+        if (
+            previous
+            and previous["task_id"] == block["task_id"]
+            and (
+                previous["end_minute"] == start_minute
+                or previous["start_minute"] is None and start_minute is None
+            )
+        ):
+            previous["minutes"] += block["minutes"]
+            previous["end_minute"] = end_minute
+        else:
+            sessions.append(
+                {
+                    "task_id": block["task_id"],
+                    "title": block["title"],
+                    "subject": block["subject"],
+                    "minutes": block["minutes"],
+                    "start_minute": start_minute,
+                    "end_minute": end_minute,
+                }
+            )
+    return sessions
 
 
 def session_widget_key(day: date, session: dict) -> str:
     return (
         f"study_session_{day.isoformat()}_"
-        f"{session['task_id']}_{session['minutes']}"
+        f"{session['task_id']}_{session['start_minute']}_{session['minutes']}"
     )
 
 
@@ -97,7 +123,7 @@ WEEKDAY_NAMES = ("Luni", "Marti", "Miercuri", "Joi", "Vineri", "Sambata", "Dumin
 
 st.set_page_config(page_title="Plan de studiu", layout="wide")
 st.title("Planul saptamanii")
-st.caption("Organizeaza timpul de lucru si vezi dintr-o privire ce mai ai de facut.")
+st.caption("Organizeaza timpul de lucru si vezi ce mai ai de facut.")
 
 try:
     tasks = load_tasks()
@@ -113,6 +139,13 @@ except (OSError, ValueError) as error:
     st.stop()
 
 availability = get_availability()
+try:
+    #citim intervalele salvate ca sa le folosim la planificare
+    calendar = load_calendar()
+except (OSError, ValueError) as error:
+    st.error(f"Nu am putut incarca intervalele orare: {error}")
+    st.stop()
+
 generate_clicked = st.button("Genereaza planul saptamanal", type="primary")
 if generate_clicked:
     st.session_state["study_plan"] = generate_plan(
@@ -121,6 +154,7 @@ if generate_clicked:
         priority_settings,
         date.today(),
         days=7,
+        calendar=calendar,
     )
 
 plan = st.session_state.get("study_plan")
@@ -198,15 +232,16 @@ else:
                 )
                 .properties(height=360)
             )
-            st.altair_chart(chart, use_container_width=True)
+            st.altair_chart(
+                chart,
+                width="stretch",
+                alt="Minute de studiu planificate pe zi si materie.",
+            )
     else:
         st.info("Nu exista sesiuni de lucru planificate pentru perioada aceasta.")
 
     st.subheader("Programul pe zile")
-    st.caption(
-        "Sesiunile sunt afisate in ordinea recomandata. Ore exacte nu sunt "
-        "calculate, deoarece disponibilitatea este introdusa in minute pe zi."
-    )
+    st.caption("Sesiunile sunt asezate in intervalele orare alese in disponibilitate.")
     for day, day_sessions in sessions_by_day:
         weekday = WEEKDAY_NAMES[day["date"].weekday()]
         used_minutes = day["capacity"] - day["free_minutes"]
@@ -257,9 +292,17 @@ else:
                         session_info, session_time = st.columns([4, 1])
                         with session_info:
                             st.markdown(
-                                f"**Sesiunea {session_number}: {session['subject']}**"
+                                f"**Sesiunea {session_number}: "
+                                f"{session['subject']}**"
                             )
                             st.caption(session["title"])
+                            if session["start_minute"] is not None:
+                                st.caption(
+                                    f"{format_clock(session['start_minute'])} - "
+                                    f"{format_clock(session['end_minute'])}"
+                                )
+                            else:
+                                st.caption("Ora nu este setata in calendar.")
                             st.checkbox(
                                 "Am terminat sesiunea",
                                 key=session_widget_key(day["date"], session),

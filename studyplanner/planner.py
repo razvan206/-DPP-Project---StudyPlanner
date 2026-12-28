@@ -25,12 +25,48 @@ def minutes_available_until(deadline: date, availability: dict, today: date) -> 
     return total
 
 
+def calendar_intervals(calendar: dict, current_day: date) -> list[list[int]] | None:
+    #daca nu exista calendar folosim disponibilitatea veche pe minute
+    if not calendar:
+        return None
+    monday = current_day - timedelta(days=current_day.weekday())
+    week = calendar.get(monday.isoformat())
+    #o saptamana salvata fara intervale inseamna ca ziua e libera
+    if week is None:
+        return []
+    return week.get(day_key(current_day), [])
+
+
+def available_slots(
+    current_day: date,
+    availability: dict,
+    calendar: dict | None,
+) -> list[tuple[int | None, int | None]]:
+    intervals = (
+        calendar_intervals(calendar, current_day)
+        if calendar is not None
+        else None
+    )
+    if intervals is None:
+        minutes = max(0, availability.get(day_key(current_day), 0))
+        capacity = minutes // BLOCK_MINUTES * BLOCK_MINUTES
+        return [(None, None)] * (capacity // BLOCK_MINUTES)
+
+    #impartim intervalele salvate in sesiuni complete de 30 de minute
+    slots = []
+    for start, end in intervals:
+        for slot_start in range(start, end - BLOCK_MINUTES + 1, BLOCK_MINUTES):
+            slots.append((slot_start, slot_start + BLOCK_MINUTES))
+    return slots
+
+
 def generate_plan(
     tasks: list[Task],
     availability: dict | None,
     settings: dict | None,
     start: date,
     days: int = 7,
+    calendar: dict | None = None,
 ) -> dict:
     if days < 0:
         raise ValueError("Numarul de zile nu poate fi negativ.")
@@ -49,8 +85,9 @@ def generate_plan(
 
     for offset in range(days):
         current_day = start + timedelta(days=offset)
-        daily_capacity = max(0, availability.get(day_key(current_day), 0))
-        capacity = daily_capacity // BLOCK_MINUTES * BLOCK_MINUTES
+        slots = available_slots(current_day, availability, calendar)
+        daily_capacity = len(slots) * BLOCK_MINUTES
+        capacity = daily_capacity
         blocks = []
 
         #pastram doar taskurile neterminate care nu au trecut de termen
@@ -64,24 +101,28 @@ def generate_plan(
         candidates = sort_by_priority(candidates, current_day, availability, settings)
 
         for task in candidates:
-            while capacity >= BLOCK_MINUTES and remaining[task.id] >= BLOCK_MINUTES:
+            while slots and remaining[task.id] >= BLOCK_MINUTES:
+                #luam urmatorul interval liber si il dam taskului curent
+                slot_start, slot_end = slots.pop(0)
                 blocks.append(
                     {
                         "task_id": task.id,
                         "title": task.title,
                         "subject": task.subject,
                         "minutes": BLOCK_MINUTES,
+                        "start_minute": slot_start,
+                        "end_minute": slot_end,
                     }
                 )
                 remaining[task.id] -= BLOCK_MINUTES
                 capacity -= BLOCK_MINUTES
-            if capacity < BLOCK_MINUTES:
+            if not slots:
                 break
 
         plan_days.append(
             {
                 "date": current_day,
-                "capacity": daily_capacity // BLOCK_MINUTES * BLOCK_MINUTES,
+                "capacity": daily_capacity,
                 "blocks": blocks,
                 "free_minutes": capacity,
             }

@@ -1,4 +1,5 @@
 import json
+from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from studyplanner.models import Task
@@ -91,6 +92,53 @@ def load_availability(file_path=None):
 
 def calendar_file():
     return AVAILABILITY_FILE.with_name("availability_intervals.json")
+
+def load_calendar(file_path=None):
+    if file_path is None:
+        file_path = calendar_file()
+    #daca nu avem intervale salvate intoarcem un calendar gol
+    if not file_path.exists():
+        return {}
+
+    weeks = load_json(file_path)
+    if not isinstance(weeks, dict):
+        raise ValueError("program invalid")
+
+    day_keys = tuple(DEFAULT_AVAILABILITY)
+    if any(day in weeks for day in day_keys):
+        if any(day not in day_keys for day in weeks):
+            raise ValueError("program invalid")
+        monday = date.fromtimestamp(file_path.stat().st_mtime)
+        monday -= timedelta(days=monday.weekday())
+        weeks = {monday.isoformat(): weeks}
+
+    for monday_text, week in weeks.items():
+        try:
+            monday = date.fromisoformat(monday_text)
+        except (TypeError, ValueError) as error:
+            raise ValueError("data saptamanii este invalida") from error
+        if monday.weekday() != 0 or not isinstance(week, dict):
+            raise ValueError("program invalid")
+        if any(day not in day_keys for day in week):
+            raise ValueError("programul contine o zi invalida")
+
+        for intervals in week.values():
+            if not isinstance(intervals, list):
+                raise ValueError("intervale invalide")
+            #verificam ca intervalele sunt in ordine si nu se suprapun
+            previous_end = 0
+            for interval in intervals:
+                if (
+                    not isinstance(interval, list)
+                    or len(interval) != 2
+                    or type(interval[0]) is not int
+                    or type(interval[1]) is not int
+                    or not 0 <= interval[0] < interval[1] <= MINUTES_PER_DAY
+                    or interval[0] < previous_end
+                ):
+                    raise ValueError("interval invalid sau suprapus")
+                previous_end = interval[1]
+    return weeks
 
 def save_calendar(weeks, day, minutes):
     #minutele sunt None pentru zilele din afara planului

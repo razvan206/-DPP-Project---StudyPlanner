@@ -53,6 +53,67 @@ def test_plan_rounds_daily_capacity_down_to_full_blocks():
     assert plan["unallocated"][0]["minutes_left"] == 60
 
 
+def test_plan_places_tasks_inside_saved_time_intervals():
+    first = make_task(title="Tema lunga", remaining_minutes=90)
+    second = make_task(title="Tema scurta", remaining_minutes=30)
+    calendar = {
+        "2027-01-04": {
+            "mon": [[540, 600], [660, 720]],
+        }
+    }
+
+    plan = generate_plan(
+        [first, second],
+        {"mon": 120},
+        {},
+        TODAY,
+        days=1,
+        calendar=calendar,
+    )
+
+    assert plan["days"][0]["capacity"] == 120
+    assert [
+        (block["start_minute"], block["end_minute"])
+        for block in plan["days"][0]["blocks"]
+    ] == [(540, 570), (570, 600), (660, 690), (690, 720)]
+    assert plan["days"][0]["blocks"][0]["task_id"] == first.id
+    assert plan["days"][0]["blocks"][-1]["task_id"] == second.id
+    assert plan["days"][0]["free_minutes"] == 0
+
+
+def test_saved_empty_calendar_day_overrides_daily_availability():
+    calendar = {"2027-01-04": {"mon": []}}
+
+    plan = generate_plan(
+        [make_task()],
+        {"mon": 120},
+        {},
+        TODAY,
+        days=1,
+        calendar=calendar,
+    )
+
+    assert plan["days"][0]["capacity"] == 0
+    assert plan["days"][0]["blocks"] == []
+    assert plan["unallocated"][0]["minutes_left"] == 120
+
+
+def test_missing_week_in_saved_calendar_does_not_repeat_weekly_availability():
+    calendar = {"2027-01-04": {"mon": [[540, 600]]}}
+
+    plan = generate_plan(
+        [make_task()],
+        {"mon": 120, "tue": 120},
+        {},
+        TODAY + timedelta(days=8),
+        days=1,
+        calendar=calendar,
+    )
+
+    assert plan["days"][0]["capacity"] == 0
+    assert plan["days"][0]["blocks"] == []
+
+
 def test_task_is_not_scheduled_after_its_deadline():
     task = make_task(deadline=TODAY, remaining_minutes=120)
     plan = generate_plan([task], {"mon": 60, "tue": 60}, {}, TODAY, days=2)
