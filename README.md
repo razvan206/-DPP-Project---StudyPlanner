@@ -139,6 +139,21 @@ Datele se salvează în `data/tasks.json`, `data/availability.json`, `data/avail
 
 ## Probleme intampinate si rezolvarea lor
 
+### Razvan
+In trecut am mai lucrat cu python dar nu am facut niste proiecte complexe, cu ocazia acestui proiect m-am familiarizat cu sintaxa generala python si cateva biblioteci pe care le-am folosit in realizare acestui proiect : pydantic pentru prelucrare de date si streamlit pentru partea de frontend.
+
+**Modelul de date (`models.py`)**
+In acest fisier am definit principalele modele de date cu care lucreaza aplicatia noastra : Task-uri si CheckList-uri cu ajutorul clasei Basemodel, de asemenea am definit si cateva constante care sa fie de folos in alte fisiere, cea mai mare provocare a fost in stabilirea campurilor pentru fiecare tip, ex : homework, project sau exam, peste acestea specifice tipurilor am avut si o parte comuna pentru fiecare "Task" - general.
+
+**Adaugarea si modificarea task-urilor (`tasks.py`)**
+Task.py contine in mare parte logica aplicatiei prin care se pot face diverse operatii cu task-uri, adaugare, stergere, updatare precum si sortarea lor.
+
+**Detaliile diferite pentru fiecare tip (`2_Add_Edit.py`)**
+In aceasta pagina de frontend am facut prelucrarea vizuala a task-urilor pe langa cea din consola facuta de colegele mele unde fiecare detaliu al unui task poate fi editat si salvat ulterior, aici dificultatea a fost in stabilirea unui mod de a salva acel "session state" si a pastra modificarile consecvente intre rulari, am avut ceva de depanat si de rezolvat bug-uri dar intr-un final am facut totul sa mearga cum trebuie.
+
+**Filtrele si sortarea (`1_Tasks.py`)**
+Aici am facut o interfata intuitiva, simpla cu lista task-urilor din stocarea locala cu cateva butoane de sters,adaugat,editat si bifat lucruri din checklist, asta mi-a placut cum a iesit deoarece task-urile erau usor de vizualizat si de asemenea am pus posibilitatea de a sorta dupa toate criteriile : deadline, prioritate precum si altele.
+
 ### Alessia
 Am invatat Python lucrand la proiectul acesta, asta a fost priima provocare, dupa:
 
