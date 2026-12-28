@@ -136,3 +136,23 @@ Datele se salvează în `data/tasks.json`, `data/availability.json`, `data/avail
 | Răzvan | modelele de date, validarea, operațiile cu task-uri, lista și formularul de task-uri |
 | Alessia | salvarea datelor, interfața pentru consolă, dashboard-ul și calendarul de disponibilitate |
 | Ana | calculul priorității, generarea planului, paginile de plan și setări |
+
+## Probleme intampinate si rezolvarea lor
+
+### Alessia
+Am invatat Python lucrand la proiectul acesta, asta a fost priima provocare, dupa:
+
+**Calendarul (`5_Availability.py`)**
+Stiam cum voiam sa arate calendarul, dar nu stiam cum sa fac selectia cu mouse-ul in Streamlit. Am facut tabelull cu HTML si CSS, iar cu JavaScript am trimis catre Python orele selectate. In Python am pastrat si partile ramase dupa stergere. De exemplu, daca sterg ora 11-12 din intervalul 10-13, raman marcate 10-11 si 12-13.
+
+**Modificarile din consola (`main.py`)**
+Voiam s sa salvez task urile doar cand se schimba ceva. Ca in Javaa, prin `saved_tasks = tasks` as fi avut doua referinte la aceeasi lista. Am folosit `deepcopy` ca sa pastrez o copie separata si sa pot observa chiar si schimbarea unei singure bife.
+
+**Progresul (`ui.py` si `app.py`)**
+Uneele cerinte dureaza mai mult decat altele. Am folosit aceeasi functie inn consola si pe dashboard ca sa calculez progresul dupa minutele estimate. Daca lipseste vreo estimare, ma iau dupa numarul de bife.
+
+**Activitatea saptamanala (`web_state.py`)**
+Dintr o bifa nu puteam afla cand am terminat cerinta. Am calculat dataa de luni a saptamanii curente si am folosit `done_date` ca sa afisez doar ce am bifat de atunci pana azi.
+
+**Salvarea datelor (`storage.py` si `test_storage.py`)**
+Nu voiam sa pierd task urile daca salvarea esua. Am scris datele mai intai intr-un fisier temporar si am inlocuitt originalul doar dupa ce scrierea a reusit. In `pytest` am simulat lipsa spatiului pe disc si am verificat ca pot incarca in continuare datele vechi.
