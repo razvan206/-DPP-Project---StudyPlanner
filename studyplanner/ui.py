@@ -14,15 +14,16 @@ day_names = {
     "mon": "luni", "tue": "marti", "wed": "miercuri", "thu": "joi",
     "fri": "vineri", "sat": "sambata", "sun": "duminica"
 }
-field_names = {
-    "title": "titlu",
-    "subject": "materie",
-    "deadline": "termen (aaaa-ll-zz)",
-    "points": "puncte (0-10)",
-    "difficulty": "dificultate (1-5)",
-    "remaining_minutes": "minute ramase",
-    "name": "nume",
-    "minutes": "minute estimate (0 daca nu stii)"
+#pentru fiecare camp avem mesajul si functia care verifica raspunsul
+fields = {
+    "title": ("titlu", parse_text),
+    "subject": ("materie", parse_text),
+    "deadline": ("termen (aaaa-ll-zz)", parse_date),
+    "points": ("puncte (0-10)", parse_points),
+    "difficulty": ("dificultate (1-5)", parse_difficulty),
+    "remaining_minutes": ("minute ramase", parse_minutes),
+    "name": ("nume", parse_text),
+    "minutes": ("minute estimate (0 daca nu stii)", parse_minutes)
 }
 
 def show_menu():
@@ -55,7 +56,7 @@ def show_error(error):
     print(message.rstrip("."))
 
 def read_field(field, current=None):
-    message = field_names[field]
+    message, parse = fields[field]
     if current is not None:
         message += f" [{current}]"
     while True:
@@ -64,16 +65,7 @@ def read_field(field, current=None):
         if value == "" and current is not None:
             return current
         try:
-            if field == "deadline":
-                return parse_date(value)
-            elif field == "points":
-                return parse_points(value)
-            elif field == "difficulty":
-                return parse_difficulty(value)
-            elif field == "minutes" or field == "remaining_minutes":
-                return parse_minutes(value)
-            else:
-                return parse_text(value)
+            return parse(value)
         except ValueError as error:
             show_error(error)
 
@@ -98,23 +90,32 @@ def checklist_minutes(task):
             remaining += item.minutes
     return total, remaining
 
-def read_remaining_minutes(task):
+def remaining_minutes(task, ask=False):
     total, remaining = checklist_minutes(task)
     if total > 0:
         return remaining
-    return read_field("remaining_minutes", task.remaining_minutes)
+    if ask:
+        return read_field("remaining_minutes", task.remaining_minutes)
+    return task.remaining_minutes
+
+def format_time(minutes):
+    hours = minutes // 60
+    rest = minutes % 60
+    if hours == 0:
+        return f"{minutes} min"
+    if rest == 0:
+        return f"{hours} h"
+    return f"{hours} h {rest} min"
 
 def checklist_progress(task):
     total, remaining = checklist_minutes(task)
     if total > 0:
         return (total - remaining) / total
-    else:
-        #daca lipsesc estimari, numar bifele
-        return get_progress(task)
+    #daca lipsesc estimari, numar bifele
+    return get_progress(task)
 
 def progress_text(task):
-    percent = round(checklist_progress(task) * 100)
-    return str(percent) + "%"
+    return f"{round(checklist_progress(task) * 100)}%"
 
 def status_text(task):
     if task.is_done:
@@ -125,10 +126,9 @@ def show_tasks(tasks):
     if not tasks:
         print("nu ai niciun task")
         return
-    for i in range(len(tasks)):
-        task = tasks[i]
+    for number, task in enumerate(tasks, start=1):
         status = status_text(task)
-        line = f"{i + 1}. {task.title} | {task.subject} | {task.deadline} | {status}"
+        line = f"{number}. {task.title} | {task.subject} | {task.deadline} | {status}"
         if task.checklist:
             line += " | " + progress_text(task)
         print(line)
@@ -138,9 +138,9 @@ def read_availability(current):
     print(f"planul foloseste sesiuni de {BLOCK_MINUTES} de minute")
     print("0 pentru o zi libera, enter pastreaza valoarea afisata, q anuleaza")
     availability = current.copy()
-    for day in day_names:
+    for day, name in day_names.items():
         while True:
-            answer = input(f"{day_names[day]} [{current[day]}]: ").strip()
+            answer = input(f"{name} [{current[day]}]: ").strip()
             if answer == "":
                 break
             if answer.lower() == "q":
@@ -193,12 +193,7 @@ def show_study_plan(tasks):
         print("nu am putut incarca setarile prioritatii")
         show_error(error)
         return
-    plan = generate_plan(
-        tasks,
-        availability,
-        settings,
-        date.today(),
-    )
+    plan = generate_plan(tasks, availability, settings, date.today())
 
     print("\nplanul pentru urmatoarele 7 zile")
     for day in plan["days"]:
@@ -210,10 +205,7 @@ def show_study_plan(tasks):
         if not day["blocks"]:
             print("  nu sunt sesiuni planificate")
         for block in day["blocks"]:
-            print(
-                f"  {block['minutes']} min - {block['title']} "
-                f"({block['subject']})"
-            )
+            print(f"  {block['minutes']} min - {block['title']} ({block['subject']})")
         used = day["capacity"] - day["free_minutes"]
         print(f"timp liber: {minutes - used} min")
 
@@ -227,15 +219,18 @@ def show_study_plan(tasks):
     else:
         print("\nnu sunt task-uri nealocate")
 
+def choose_from_list(items, message):
+    number = read_number(message, len(items))
+    if number == 0:
+        return None
+    #in meniu numaram de la 1,iar in lista de la 0
+    return items[number - 1]
+
 def choose_task(tasks):
     show_tasks(tasks)
     if not tasks:
         return None
-    number = read_number("numarul task-ului (0 pentru inapoi): ", len(tasks))
-    if number == 0:
-        return None
-    #in meniu numaram de la 1,iar in lista de la 0
-    return tasks[number - 1]
+    return choose_from_list(tasks, "numarul task-ului (0 pentru inapoi): ")
 
 def show_checklist(task):
     print(CHECKLIST_LABELS[task.task_type].lower())
@@ -243,19 +238,17 @@ def show_checklist(task):
         print("lista este goala")
         return
     done = 0
-    total = len(task.checklist)
-    for i in range(total):
-        item = task.checklist[i]
+    for number, item in enumerate(task.checklist, start=1):
         if item.done:
             mark = "[x]"
             done += 1
         else:
             mark = "[ ]"
-        line = f"{i + 1}. {mark} {item.name}"
+        line = f"{number}. {mark} {item.name}"
         if item.minutes > 0:
             line += f" ({item.minutes} min)"
         print(line)
-    print("progres:", progress_text(task), f"({done}/{total})")
+    print("progres:", progress_text(task), f"({done}/{len(task.checklist)})")
 
 def show_task_details(task):
     print("titlu:", task.title)
@@ -264,11 +257,11 @@ def show_task_details(task):
     print("termen:", task.deadline)
     print("puncte:", task.points)
     print("dificultate:", task.difficulty)
-    print("minute ramase:", task.remaining_minutes)
+    print("minute ramase:", remaining_minutes(task))
     print("status:", status_text(task))
-    for key in task.details:
+    for key, value in task.details.items():
         label = key.replace("_", " ")
-        print(label + ":", task.details[key])
+        print(label + ":", value)
     show_checklist(task)
 
 def read_items(task):
@@ -281,35 +274,26 @@ def read_items(task):
         add_item(task, name, minutes)
 
 def choose_task_type():
-    for i in range(len(TASK_TYPES)):
-        task_type = TASK_TYPES[i]
-        print(f"{i + 1}. {type_names[task_type]}")
+    for number, task_type in enumerate(TASK_TYPES, start=1):
+        print(f"{number}. {type_names[task_type]}")
     print("0. inapoi")
-    choice = read_number("alege tipul: ", len(TASK_TYPES))
-    if choice == 0:
-        return None
-    return TASK_TYPES[choice - 1]
+    return choose_from_list(TASK_TYPES, "alege tipul: ")
+
+def read_task_fields(current):
+    data = {}
+    for field in ("title", "subject", "deadline", "points", "difficulty"):
+        data[field] = read_field(field, current.get(field))
+    return data
 
 def create_task(tasks):
     task_type = choose_task_type()
     if task_type is None:
         return
-    title = read_field("title")
-    subject = read_field("subject")
-    deadline = read_field("deadline")
-    points = read_field("points")
-    difficulty = read_field("difficulty")
-
-    task = Task(
-        task_type=task_type,
-        title=title,
-        subject=subject,
-        deadline=deadline,
-        points=points,
-        difficulty=difficulty
-    )
+    data = read_task_fields({})
+    data["task_type"] = task_type
+    task = Task.model_validate(data)
     read_items(task)
-    task.remaining_minutes = read_remaining_minutes(task)
+    task.remaining_minutes = remaining_minutes(task, ask=True)
     try:
         add_task(tasks, task)
         print("task adaugat")
@@ -318,13 +302,8 @@ def create_task(tasks):
 
 def edit_task(tasks, task):
     print("apasa enter pentru a pastra valoarea curenta")
-    changes = {}
-    changes["title"] = read_field("title", task.title)
-    changes["subject"] = read_field("subject", task.subject)
-    changes["deadline"] = read_field("deadline", task.deadline)
-    changes["points"] = read_field("points", task.points)
-    changes["difficulty"] = read_field("difficulty", task.difficulty)
-    changes["remaining_minutes"] = read_remaining_minutes(task)
+    changes = read_task_fields(task.model_dump())
+    changes["remaining_minutes"] = remaining_minutes(task, ask=True)
     try:
         update_task(tasks, task.id, changes)
         print("task modificat")
@@ -337,70 +316,57 @@ def delete_task(tasks, task):
         print("task sters")
 
 def change_status(tasks, task):
+    set_done(tasks, task.id, not task.is_done)
     if task.is_done:
-        set_done(tasks, task.id, False)
-        print("task redeschis")
-    else:
-        set_done(tasks, task.id, True)
         print("task terminat")
+    else:
+        print("task redeschis")
 
 def choose_item(task):
     if not task.checklist:
         print("adauga mai intai un element")
         return None
-    number = read_number("numarul elementului (0 pentru inapoi): ", len(task.checklist))
-    if number == 0:
-        return None
-    return task.checklist[number - 1]
-
-def sync_remaining_minutes(task):
-    total, remaining = checklist_minutes(task)
-    if total > 0:
-        task.remaining_minutes = remaining
+    return choose_from_list(task.checklist, "numarul elementului (0 pentru inapoi): ")
 
 def toggle_task_item(tasks, task, item):
     toggle_item(task, item.id)
     if task.is_done and not item.done:
         set_done(tasks, task.id, False)
-    sync_remaining_minutes(task)
+    task.remaining_minutes = remaining_minutes(task)
 
 def change_item(tasks, task, option):
-    if option == 1:
-        item = choose_item(task)
-        if item is None:
-            return
-        toggle_task_item(tasks, task, item)
-        if get_progress(task) == 1 and not task.is_done:
-            if confirm("marchezi task-ul ca terminat?"):
-                set_done(tasks, task.id)
-        return
-    elif option == 2:
+    if option == 2:
         old_count = len(task.checklist)
         read_items(task)
         if task.is_done and len(task.checklist) > old_count:
             set_done(tasks, task.id, False)
-    elif option == 3:
+    else:
         item = choose_item(task)
         if item is None:
             return
-        if confirm(f"stergi elementul {item.name}?"):
+        if option == 1:
+            toggle_task_item(tasks, task, item)
+            if not task.is_done and get_progress(task) == 1:
+                if confirm("marchezi task-ul ca terminat?"):
+                    set_done(tasks, task.id)
+            return
+        elif option == 3:
+            if not confirm(f"stergi elementul {item.name}?"):
+                return
             delete_item(task, item.id)
             if not task.checklist and item.minutes > 0:
                 task.remaining_minutes = 0
-    elif option == 4:
-        item = choose_item(task)
-        if item is None:
-            return
-        item.name = read_field("name", item.name)
-        item.minutes = read_field("minutes", item.minutes)
+        elif option == 4:
+            item.name = read_field("name", item.name)
+            item.minutes = read_field("minutes", item.minutes)
 
-    sync_remaining_minutes(task)
+    task.remaining_minutes = remaining_minutes(task)
 
 def edit_checklist(tasks, task):
     while True:
         print("\n" + task.title)
         show_checklist(task)
-        print("minute ramase:", task.remaining_minutes)
+        print("minute ramase:", remaining_minutes(task))
         print("1. bifeaza sau debifeaza")
         print("2. adauga")
         print("3. sterge")
