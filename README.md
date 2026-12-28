@@ -1,3 +1,5 @@
+https://github.com/razvan206/-DPP-Project---StudyPlanner
+
 # StudyPlanner
 
 StudyPlanner este o aplicație pentru studenți care ține evidența temelor, proiectelor și examenelor, calculează prioritatea fiecăruia și generează un plan de studiu pentru următoarele 7 zile, în funcție de timpul disponibil.
