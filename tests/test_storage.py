@@ -177,3 +177,23 @@ def test_failed_calendar_save_keeps_availability(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         storage.save_calendar({}, "mon", 0)
     assert storage.load_availability() == DEFAULT_AVAILABILITY
+
+def test_load_calendar_returns_empty_when_no_intervals_exist(tmp_path):
+    assert storage.load_calendar(tmp_path / "calendar.json") == {}
+
+def test_load_calendar_reads_weekly_time_intervals(tmp_path):
+    file_path = tmp_path / "calendar.json"
+    calendar = {"2027-01-04": {"mon": [[540, 600], [660, 720]]}}
+    storage.save_json(calendar, file_path)
+
+    assert storage.load_calendar(file_path) == calendar
+
+def test_load_calendar_rejects_overlapping_intervals(tmp_path):
+    file_path = tmp_path / "calendar.json"
+    storage.save_json(
+        {"2027-01-04": {"mon": [[540, 630], [600, 660]]}},
+        file_path,
+    )
+
+    with pytest.raises(ValueError, match="interval invalid sau suprapus"):
+        storage.load_calendar(file_path)
