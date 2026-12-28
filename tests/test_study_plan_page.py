@@ -6,6 +6,7 @@ from streamlit.testing.v1 import AppTest
 import studyplanner.storage as storage
 import studyplanner.web_state as web_state
 import studyplanner.planner as planner
+from studyplanner.planner import DAY_KEYS, day_key
 from studyplanner.models import Task
 
 PAGE_PATH = Path(__file__).resolve().parents[1] / "pages" / "3_Study_Plan.py"
@@ -30,6 +31,7 @@ def test_study_plan_page_shows_chart_unallocated_work_and_download(monkeypatch):
         make_task("Tema intarziata", today - timedelta(days=1), 60),
     ]
     monkeypatch.setattr(storage, "load_tasks", lambda: tasks)
+    monkeypatch.setattr(storage, "load_calendar", lambda: {})
     monkeypatch.setattr(
         web_state,
         "get_availability",
@@ -61,6 +63,7 @@ def test_study_plan_page_shows_chart_unallocated_work_and_download(monkeypatch):
 def test_study_plan_page_updates_daily_progress_when_session_is_checked(monkeypatch):
     task = make_task("Tema curenta", date.today() + timedelta(days=2), 120)
     monkeypatch.setattr(storage, "load_tasks", lambda: [task])
+    monkeypatch.setattr(storage, "load_calendar", lambda: {})
     monkeypatch.setattr(
         web_state,
         "get_availability",
@@ -99,6 +102,28 @@ def test_study_plan_page_updates_daily_progress_when_session_is_checked(monkeypa
     assert page.progress[3].value == 0
 
 
+def test_study_plan_page_displays_saved_session_time_range(monkeypatch):
+    today = date.today()
+    task = make_task("Tema curenta", today + timedelta(days=1), 60)
+    monday = today - timedelta(days=today.weekday())
+    week = {day: [] for day in DAY_KEYS}
+    week[day_key(today)] = [[540, 600]]
+    monkeypatch.setattr(storage, "load_tasks", lambda: [task])
+    monkeypatch.setattr(storage, "load_calendar", lambda: {monday.isoformat(): week})
+    monkeypatch.setattr(
+        web_state,
+        "get_availability",
+        lambda: dict.fromkeys(DAY_KEYS, 60),
+    )
+
+    page = AppTest.from_file(str(PAGE_PATH)).run()
+    page.button[0].click().run()
+
+    assert not page.exception
+    assert any("09:00 - 10:00" in item.value for item in page.caption)
+    assert any("Sesiunea 1: POO" in item.value for item in page.markdown)
+
+
 def test_study_plan_page_uses_saved_priority_settings(monkeypatch):
     task = make_task("Tema curenta", date.today() + timedelta(days=2), 30)
     saved_settings = {
@@ -108,6 +133,7 @@ def test_study_plan_page_uses_saved_priority_settings(monkeypatch):
     received_settings = {}
     original_generate_plan = planner.generate_plan
     monkeypatch.setattr(storage, "load_tasks", lambda: [task])
+    monkeypatch.setattr(storage, "load_calendar", lambda: {})
     monkeypatch.setattr(storage, "load_settings", lambda: saved_settings)
     monkeypatch.setattr(
         web_state,
@@ -123,9 +149,23 @@ def test_study_plan_page_uses_saved_priority_settings(monkeypatch):
         },
     )
 
-    def generate_plan_with_capture(tasks, availability, settings, start, days=7):
+    def generate_plan_with_capture(
+        tasks,
+        availability,
+        settings,
+        start,
+        days=7,
+        calendar=None,
+    ):
         received_settings.update(settings)
-        return original_generate_plan(tasks, availability, settings, start, days)
+        return original_generate_plan(
+            tasks,
+            availability,
+            settings,
+            start,
+            days,
+            calendar,
+        )
 
     monkeypatch.setattr(planner, "generate_plan", generate_plan_with_capture)
     page = AppTest.from_file(str(PAGE_PATH)).run()

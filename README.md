@@ -156,3 +156,14 @@ Dintr o bifa nu puteam afla cand am terminat cerinta. Am calculat dataa de luni 
 
 **Salvarea datelor (`storage.py` si `test_storage.py`)**
 Nu voiam sa pierd task urile daca salvarea esua. Am scris datele mai intai intr-un fisier temporar si am inlocuitt originalul doar dupa ce scrierea a reusit. In `pytest` am simulat lipsa spatiului pe disc si am verificat ca pot incarca in continuare datele vechi.
+
+### Ana
+
+**Prioritatea task-urilor (`priority.py` si `settings.py`)**
+Mi a luat ceva sa imi dau seama cum ar trebui sa folosesc cei 4 factori ca sa calculez prioritatea si cum sa scriu asta in cod. Nu aveam experienta cu Python, iar la inceput nici nu imi era clar cum o sa arate pagina planului, asa ca am mai discutat cu ceilalti colegi ca sa vad ce parere au despre cum am gandit eu pagina initial. Am lucrat pe bucati, intai am facut calculele si testele, apoi am legat scorurile de planificator si de pagina. Plannerul si calculul prioritatii aveau nevoie de functii unul de la celalalt, asa ca am mutat un import in interiorul functiei care il foloseste ca sa nu se blocheze la pornire. In pagina de setari se pot schimba ponderile, care se normalizeaza ca suma lor sa fie 1, si multiplicatorul fiecarei materii.
+
+**Planul saptamanal (`planner.py`)**
+Prima varianta stia doar cate minute sunt libere intr-o zi, asa ca nu putea spune la ce ora sa lucrezi. Dupa ce disponibilitatea a fost schimbata sa salveze intervale orare, am modificat planificatorul sa le imparta in sesiuni de 30 de minute si sa pastreze ora de inceput si de sfarsit pentru fiecare sesiune. Sesiunile consecutive pentru acelasi task apar impreuna in pagina. Daca nu mai incap toate minutele pana la deadline, task-ul apare separat la cele neplanificate.
+
+**Paginile de plan si setari (`3_Study_Plan.py` si `4_Settings.py`)**
+Pagina planului avea nevoie de datele exacte din calendar, nu doar de numarul total de minute pe zi. Am legat pagina de calendarul salvat si afisez intervalul orar langa materia si task-ul planificat. In pagina de setari am adaugat controale pentru ponderile prioritatii si importanta materiilor, iar planul foloseste valorile salvate. Am verificat aceste schimbari cu teste automate pentru planificare, salvare si afisare.
