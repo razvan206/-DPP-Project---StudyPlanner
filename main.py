@@ -1,12 +1,7 @@
+from copy import deepcopy
+
 from studyplanner import ui
 from studyplanner.storage import load_tasks, save_tasks
-
-#paastram valorile task-urilor si ale bifelor pentru comparatie
-def get_task_data(tasks):
-    data = []
-    for task in tasks:
-        data.append(task.model_dump())
-    return data
 
 def main():
     try:
@@ -16,14 +11,13 @@ def main():
         ui.show_error(error)
         return
 
-    saved_data = get_task_data(tasks)
+    #paastram valorile task urilor si ale bifelor pentru comparatie
+    saved_tasks = deepcopy(tasks)
     while True:
         option = ui.show_menu()
 
         if option == 0:
-            if get_task_data(tasks) == saved_data:
-                break
-            if ui.confirm("iesi fara sa salvezi modificarile?"):
+            if tasks == saved_tasks or ui.confirm("iesi fara sa salvezi modificarile?"):
                 break
         elif option == 1:
             ui.show_tasks(tasks)
@@ -50,11 +44,10 @@ def main():
                 ui.show_task_details(task)
 
         #salvam doar daca s-a schimbat ceva
-        current_data = get_task_data(tasks)
-        if current_data != saved_data:
+        if tasks != saved_tasks:
             try:
                 save_tasks(tasks)
-                saved_data = current_data
+                saved_tasks = deepcopy(tasks)
             except OSError as error:
                 print("modificarile nu au fost salvate pe disc")
                 ui.show_error(error)
